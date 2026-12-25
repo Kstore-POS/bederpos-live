@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="charcoal-grill">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BederPOS 2027 — لوحة التحكم الإدارية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script>try{var _t=localStorage.getItem("bederpos_2027_last_theme");if(_t)document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script>
+  <link rel="stylesheet" href="./assets/css/tokens.css">
+  <link rel="stylesheet" href="./assets/css/admin.css">
+</head>
+<body>
+  <!-- Dual-Mode Auth Lock Screen (Supabase Auth Email/Password + Local Store Password) -->
+  <div class="lock-overlay" id="lockOverlay">
+    <div class="lock-card">
+      <h2>🔐 لوحة تحكم BederPOS 2027</h2>
+      <p>سجّل الدخول بحسابك أو بكلمة مرور المتجر للمتابعة.</p>
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <button type="button" class="btn btn-sm btn-primary" id="lockModeEmailBtn" style="flex:1;">📧 بريد إلكتروني (سحابي)</button>
+        <button type="button" class="btn btn-sm" id="lockModeLocalBtn" style="flex:1;">🔑 كلمة مرور المتجر</button>
+      </div>
+      <div id="lockError" style="color:var(--danger); font-size:0.82rem; font-weight:700; margin-bottom:8px;"></div>
+      <form id="lockEmailForm" style="display:none;">
+        <label class="field-label" for="lockEmailInput">البريد الإلكتروني:</label>
+        <input type="email" id="lockEmailInput" class="input" dir="ltr" placeholder="admin@yourstore.com" required>
+        <label class="field-label" for="lockEmailPassInput" style="margin-top:8px;">كلمة المرور:</label>
+        <input type="password" id="lockEmailPassInput" class="input" placeholder="••••••••" required>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:12px;">🔓 دخول عبر Supabase Auth</button>
+      </form>
+      <form id="lockLoginForm">
+        <label class="field-label" for="lockPassInput">كلمة المرور:</label>
+        <input type="password" id="lockPassInput" class="input" placeholder="••••••••" required autofocus>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button type="submit" class="btn btn-primary" style="flex:1;">🔓 دخول</button>
+          <button type="button" class="btn" id="lockForgotBtn">نسيت كلمة السر؟</button>
+        </div>
+      </form>
+      <form id="lockRecoveryForm" style="display:none;">
+        <label class="field-label" for="lockMasterInput">كلمة سر المدير العام:</label>
+        <input type="password" id="lockMasterInput" class="input" required>
+        <label class="field-label" for="lockNewPassInput">كلمة المرور الجديدة:</label>
+        <input type="password" id="lockNewPassInput" class="input" required>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button type="submit" class="btn btn-success" style="flex:1;">إعادة ضبط ودخول</button>
+          <button type="button" class="btn" id="lockBackBtn">رجوع</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="admin-shell">
+    <!-- Topbar -->
+    <header class="admin-topbar">
+      <div class="topbar-brand">
+        <span style="font-size:1.5rem;">👑</span>
+        <div>
+          <h1 id="topbarPlaceName">BederPOS 2027</h1>
+          <small id="topbarDbMode">💾 IndexedDB</small>
+          <small id="topbarAuthUser" style="display:none; color:var(--accent); font-weight:700;"></small>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="./index.html" target="_blank" class="btn btn-primary" id="topbarPreviewMenuLink">👁️ معاينة المنيو</a>
+        <a href="./manage.html" target="_blank" class="btn btn-success" id="topbarManagePlaceLink">🖥️ إدارة المكان</a>
+        <a href="./tests.html" target="_blank" class="btn">🧪 الاختبارات</a>
+        <button type="button" class="btn" id="topbarErrorLogBtn">🩺 سجل الأعطال</button>
+        <button type="button" class="btn btn-warn" id="topbarResetOrdersBtn">🔄 تصفير الطلبات (001)</button>
+        <button type="button" class="btn btn-danger" id="topbarLockBtn">🔒 قفل</button>
+      </div>
+    </header>
+
+    <div class="admin-body">
+      <!-- Sidebar -->
+      <aside class="admin-sidebar">
+        <button type="button" class="nav-btn active" data-tab="general"><span>🏪 الهوية والقالب</span></button>
+        <button type="button" class="nav-btn" data-tab="categories"><span>📁 الأقسام</span><span class="nav-count" id="navCatCount">0</span></button>
+        <button type="button" class="nav-btn" data-tab="items"><span>🍔 الأصناف</span><span class="nav-count" id="navItemCount">0</span></button>
+        <button type="button" class="nav-btn" data-tab="excel"><span>📊 استيراد Excel / CSV</span></button>
+        <button type="button" class="nav-btn" data-tab="settings"><span>🛡️ الإعدادات والأمان والنسخ</span></button>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="admin-main">
+        <!-- Tab 1: General & Theme -->
+        <section class="tab-pane active" id="pane-general">
+          <div class="pane-head">
+            <div><h2>الهوية العامة ومجال العمل والقالب</h2><p>بيانات المكان محمية ومفصولة عن الإعدادات وقاعدة التشغيل.</p></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn" id="bulkCompressImagesBtn">🗜️ ضغط جميع الصور الحالية</button>
+              <button type="button" class="btn btn-success" id="genSaveBtn">💾 حفظ الهوية والقالب</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="card-title">بيانات المكان</h3>
+            <div class="form-grid-2">
+              <div><label class="field-label">الاسم بالعربية:</label><input type="text" id="genNameAr" class="input"></div>
+              <div><label class="field-label">الاسم بالإنجليزية:</label><input type="text" id="genNameEn" class="input" dir="ltr"></div>
+              <div><label class="field-label">الشعار المختصر (Tagline):</label><input type="text" id="genTagline" class="input"></div>
+              <div>
+                <label class="field-label">مجال العمل:</label>
+                <select id="genDomain" class="input">
+                  <option value="restaurant">مطعم</option>
+                  <option value="cafe">كافيه</option>
+                  <option value="store">محل تجاري</option>
+                  <option value="supermarket">سوبر ماركت</option>
+                </select>
+              </div>
+              <div><label class="field-label">العملة:</label><input type="text" id="genCurrency" class="input"></div>
+              <div><label class="field-label">ساعات العمل:</label><input type="text" id="genHours" class="input"></div>
+              <div><label class="field-label">واتساب الطلبات (دولي بدون +):</label><input type="text" id="genWhatsapp" class="input" dir="ltr"></div>
+              <div><label class="field-label">رقم الهاتف الأساسي:</label><input type="text" id="genPhone" class="input" dir="ltr"></div>
+              <div><label class="field-label" for="genFacebookUrl">رابط فيسبوك المكان:</label><input type="url" id="genFacebookUrl" class="input" dir="ltr" placeholder="https://facebook.com/..."></div>
+              <div><label class="field-label" for="genInstagramUrl">رابط إنستجرام المكان:</label><input type="url" id="genInstagramUrl" class="input" dir="ltr" placeholder="https://instagram.com/..."></div>
+            </div>
+            <div style="margin-top:8px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input);">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                <strong>📞 أرقام هاتف إضافية للمكان (دليفري / فرع 2 / حجز)</strong>
+                <button type="button" class="btn btn-sm btn-primary" id="genAddPhoneBtn">+ إضافة رقم هاتف</button>
+              </div>
+              <div id="genExtraPhonesHost"></div>
+            </div>
+            <label class="field-label" for="genPlaceAddress">عنوان المكان:</label>
+            <input type="text" id="genPlaceAddress" class="input" placeholder="المدينة / الشارع / علامة مميزة">
+            <label class="field-label">وصف المكان:</label>
+            <textarea id="genDesc" class="input"></textarea>
+          </div>
+          <div class="card">
+            <h3 class="card-title">اللوجو والغلاف والقالب</h3>
+            <div class="form-grid-2">
+              <div>
+                <label class="field-label">رابط اللوجو أو رفع صورة (تُحفظ في IndexedDB):</label>
+                <input type="text" id="genLogoUrl" class="input" dir="ltr">
+                <input type="file" id="genLogoFile" accept="image/*" class="input" style="margin-top:6px;">
+                <label class="switch-row" style="margin-top:6px;"><input type="checkbox" id="genLogoAsCover"> عرض اللوجو كصورة غلاف بعرض الشاشة</label>
+                <label class="field-label" for="genLogoCoverFit" style="margin-top:6px;">طريقة عرض صورة الغلاف:</label>
+                <select id="genLogoCoverFit" class="input">
+                  <option value="contain">احتواء كامل بدون قصّ + خلفية ضبابية (موصى به — متجاوب لكل الشاشات)</option>
+                  <option value="cover">ملء كامل مع قصّ الأطراف (للبانرات العريضة)</option>
+                </select>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <img id="genLogoPreview" class="thumb" style="width:96px; height:96px;" alt="Logo">
+                <label class="field-label">القالب النشط:</label>
+                <select id="genThemeSelect" class="input">
+                  <option value="charcoal-grill">فحم المشويات الفاخر (داكن)</option>
+                  <option value="sakura-light">ساكورا الوردي الفاتح (نهاري)</option>
+                  <option value="emerald-clean">زمردي نظيف (نهاري)</option>
+                  <option value="midnight-tech">تيك منتصف الليل الأزرق (داكن — موبايلات وكمبيوتر)</option>
+                  <option value="espresso-cafe">إسبريسو كافيه دافئ (داكن — كافيهات ومخابز)</option>
+                  <option value="royal-boutique">رويال بوتيك كحلي وذهبي (داكن — ملابس وأحذية)</option>
+                  <option value="sunset-pop">غروب مشرق عصري (نهاري — سناكس وحلويات)</option>
+                  <option value="minimal-nordic">نورديك بسيط نظيف (نهاري — متاجر وسوبر ماركت)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Categories -->
+        <section class="tab-pane" id="pane-categories">
+          <div class="pane-head">
+            <div><h2>إدارة الأقسام والتصنيفات</h2><p>مع دعم <code>pos_code</code> لمطابقة أقسام KStorePOS وحماية الأصناف عند حذف القسم.</p></div>
+            <button type="button" class="btn btn-primary" id="addCatBtn">+ إضافة قسم</button>
+          </div>
+          <div class="alert-box" id="catOrphanBanner" style="display:none;"></div>
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>الترتيب</th><th>صورة</th><th>الاسم</th><th>pos_code</th><th>الأصناف</th><th>إجراءات</th></tr></thead>
+                <tbody id="categoriesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Items -->
+        <section class="tab-pane" id="pane-items">
+          <div class="pane-head">
+            <div><h2>إدارة الأصناف والوجبات</h2><p>يدعم التسعير العادي، الأحجام المتعددة مع <code>pos_code</code> وباركود لكل حجم، والبيع بالوزن.</p></div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="openQuickStockBtn">📦 الجرد السريع والانتظار</button>
+              <button type="button" class="btn btn-success" id="bulkBarcodesBtn">📊 توليد باركود للأصناف الفارغة</button>
+              <button type="button" class="btn btn-primary" id="addItemBtn">+ إضافة صنف <span class="kbd">F2</span></button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="form-grid-2" style="margin-bottom:10px;">
+              <input type="search" id="itemsSearchInput" class="input" placeholder="بحث بالاسم، الباركود، أو pos_code... (F3)">
+              <select id="itemsCategoryFilter" class="input"></select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>صورة</th><th>الصنف</th><th>القسم</th><th>السعر</th><th>pos_code</th><th>باركود</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                <tbody id="itemsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Excel / CSV Import -->
+        <section class="tab-pane" id="pane-excel">
+          <div class="pane-head">
+            <div><h2>استيراد وتصدير Excel / CSV</h2><p>يدعم ربط الأعمدة الديناميكي، الوزن عبر وحدة القياس، الأحجام المنفصلة، <code>pos_code</code>، وتقرير الأخطاء التفصيلي.</p></div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn" id="xlSampleBtn">📥 تحميل قالب CSV حديث</button>
+              <button type="button" class="btn" id="xlExportCsvBtn">📤 تصدير المنيو CSV</button>
+            </div>
+          </div>
+          <div class="card">
+            <label class="field-label">اختر ملف <code>.csv</code> (يعمل أوفلاين 100%) أو <code>.xlsx/.xls</code>:</label>
+            <input type="file" id="xlFileInput" accept=".csv,.xlsx,.xls" class="input">
+          </div>
+          <div class="card" id="xlMappingCard" style="display:none;">
+            <h3 class="card-title">ربط أعمدة الملف بالحقول</h3>
+            <div class="form-grid-3" id="xlMappingHost"></div>
+            <h4 style="margin:12px 0 6px; font-size:0.9rem;">أزواج الأحجام المنفصلة (اسم الحجم / السعر / باركود / pos_code):</h4>
+            <div id="xlSizePairsHost"></div>
+            <button type="button" class="btn btn-primary" id="xlPreviewBtn" style="margin-top:8px;">🔍 معاينة وفحص الأخطاء</button>
+          </div>
+          <div id="xlReportBox" style="display:none;"></div>
+        </section>
+
+        <!-- Tab 5: Settings organized into 8 Sub-Tabs + Global Search + Live Layout Organizer -->
+        <section class="tab-pane" id="pane-settings">
+          <div class="pane-head">
+            <div><h2>الإعدادات والأمان والربط السحابي والنسخ الاحتياطي</h2><p>مقسّمة إلى 8 تبويبات منظمة مع بحث شامل وإمكانية نقل أي إعداد بين التبويبات من «الإحصائيات والمطور».</p></div>
+            <button type="button" class="btn btn-success" id="saveOpsSettingsBtn">💾 حفظ الإعدادات</button>
+          </div>
+
+          <!-- Instant Global Search across ALL 8 Sub-Tabs -->
+          <div class="card" style="padding:10px 14px;">
+            <input type="search" id="settingsSearchInput" class="input" placeholder="🔍 ابحث في جميع التبويبات (مثال: صالة، توصيل، أعمدة، فاتورة، قفل، واتساب، طاولات، QR، صوت، مطور)...">
+            <small id="settingsSearchSummary" style="display:block; margin-top:6px; font-size:0.78rem; color:var(--text-muted);"></small>
+          </div>
+
+          <!-- 9 Settings Sub-Tabs Bar (plus user-created custom tabs!) -->
+          <div class="settings-subtabs-bar" id="settingsSubtabsBar" role="tablist">
+            <button type="button" class="settings-subtab-btn active" data-stab="ui">🎨 الواجهة والعرض</button>
+            <button type="button" class="settings-subtab-btn" data-stab="items">🏷️ الأصناف</button>
+            <button type="button" class="settings-subtab-btn" data-stab="orders">🧾 الطلبات والفواتير</button>
+            <button type="button" class="settings-subtab-btn" data-stab="dinein">🍽️ قسم الصالة</button>
+            <button type="button" class="settings-subtab-btn" data-stab="delivery">🛵 قسم التوصيل</button>
+            <button type="button" class="settings-subtab-btn" data-stab="pickup">🛍️ قسم التيك أواي</button>
+            <button type="button" class="settings-subtab-btn" data-stab="labels">🏷️ المسميات والنصوص</button>
+            <button type="button" class="settings-subtab-btn" data-stab="security">🔒 الأمان والصلاحيات</button>
+            <button type="button" class="settings-subtab-btn" data-stab="cloud">☁️ السحابة والنسخ</button>
+            <button type="button" class="settings-subtab-btn" data-stab="dev">📊 الإحصائيات والمطور</button>
+          </div>
+
+          <!-- Sub-Tab 1: UI & Display -->
+          <div class="settings-subpane active" data-stab-pane="ui">
+            <div class="card" data-settings-card data-card-id="card_ui_display" data-default-tab="ui" data-card-label="خيارات الواجهة والعرض واللغة" data-keywords="واجهة عرض تصنيفات منسدلة لغة عربي انجليزي سهم اقسام شارة خصم ui display categories language badge">
+              <h3 class="card-title">🎨 خيارات الواجهة والعرض واللغة</h3>
+              <div class="form-grid-2">
+                <div>
+                  <div data-setting-item data-opt-id="opt_categories_mode" data-default-tab="ui" data-opt-label="طريقة عرض التصنيفات في المنيو">
+                    <label class="field-label" for="setCategoriesMode">طريقة عرض التصنيفات في المنيو:</label>
+                    <select id="setCategoriesMode" class="input">
+                      <option value="grid">عرض جميع التصنيفات كاملة</option>
+                      <option value="dropdown">قائمة منسدلة بأزرار (أعمدة متعددة)</option>
+                    </select>
+                  </div>
+                  <div data-setting-item data-opt-id="opt_scroll_top" data-default-tab="ui" data-opt-label="إظهار سهم الصعود لأعلى"><label class="switch-row"><input type="checkbox" id="setShowScrollTopBtn"> إظهار سهم الصعود لأعلى الشاشة ↑ أثناء التمرير</label></div>
+                  <div data-setting-item data-opt-id="opt_quick_cats_fab" data-default-tab="ui" data-opt-label="إظهار زر فتح الأقسام السريع"><label class="switch-row"><input type="checkbox" id="setShowQuickCatsFab"> إظهار زر فتح الأقسام السريع 📂 أثناء التمرير</label></div>
+                  <div data-setting-item data-opt-id="opt_lang_switch" data-default-tab="ui" data-opt-label="تفعيل زر تبديل اللغة AR/EN"><label class="switch-row"><input type="checkbox" id="setEnableLangSwitch"> تفعيل زر تبديل اللغة AR/EN</label></div>
+                  <div data-setting-item data-opt-id="opt_default_lang" data-default-tab="ui" data-opt-label="اللغة الافتراضية للعميل">
+                    <label class="field-label" for="setDefaultLang">اللغة الافتراضية للمنيو:</label>
+                    <select id="setDefaultLang" class="input"><option value="ar">الافتراضية: العربية</option><option value="en">Default: English</option></select>
+                  </div>
+                </div>
+                <div>
+                  <p style="margin:6px 0 0; font-size:0.8rem; color:var(--text-muted);">تم نقل إعدادات الأصناف (الجرد، المقاسات الثابتة، وقت التجهيز، شارات الخصم، التقريب، الوسوم، والترجمة التلقائية) إلى تبويب <strong>🏷️ الأصناف</strong>.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Button & Cover Logo Sizing Controls -->
+            <div class="card" data-settings-card data-card-id="card_ui_sizing" data-default-tab="ui" data-card-label="أبعاد الأزرار وصورة الغلاف" data-keywords="ابعاد ارتفاع عرض حجم ازرار اصناف تصنيفات قائمة منسدلة واتساب وسوم طلباتي افراغ سلة صالة دليفري غلاف لوجو sizing width height">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <h3 class="card-title" style="margin:0;">📐 التحكم في عرض وارتفاع الأزرار وصورة الغلاف</h3>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm" id="resetSizingBtn">↺ استعادة الافتراضي</button>
+                  <button type="button" class="btn btn-sm btn-success" id="saveSizingBtn">💾 حفظ الأبعاد</button>
+                </div>
+              </div>
+              <p style="margin:0 0 10px; font-size:0.78rem; color:var(--text-muted);">اترك الخانة فارغة أو 0 لاستخدام المقاس التلقائي المتجاوب. (الأبعاد بالبكسل <code>px</code>، وعرض صورة الغلاف بالنسبة <code>%</code> من 30 إلى 100 أو بالبكسل).</p>
+              <div class="sizing-rows-list">
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_item" data-default-tab="ui" data-opt-label="1. كروت أصناف المنيو">
+                  <span class="sizing-name">1. كروت أصناف المنيو</span>
+                  <div class="sizing-pair">
+                    <label for="szItemW">حد أدنى عرض:</label><input type="number" id="szItemW" class="input" min="0" max="600" placeholder="250">
+                    <span class="sizing-sep">—</span>
+                    <label for="szItemH">ارتفاع:</label><input type="number" id="szItemH" class="input" min="0" max="480" placeholder="تلقائي">
+                  </div>
+                </div>
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_cat_dd" data-default-tab="ui" data-opt-label="2. أقسام المنيو (القائمة المنسدلة)">
+                  <span class="sizing-name">2. أقسام المنيو — القائمة المنسدلة</span>
+                  <div class="sizing-pair">
+                    <label for="szCatDdW">حد أدنى عرض:</label><input type="number" id="szCatDdW" class="input" min="0" max="400" placeholder="118">
+                    <span class="sizing-sep">—</span>
+                    <label for="szCatDdH">ارتفاع:</label><input type="number" id="szCatDdH" class="input" min="0" max="160" placeholder="تلقائي">
+                  </div>
+                </div>
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_cat_free" data-default-tab="ui" data-opt-label="3. أقسام المنيو (الأزرار الحرة)">
+                  <span class="sizing-name">3. أقسام المنيو — الأزرار الحرة</span>
+                  <div class="sizing-pair">
+                    <label for="szCatFreeW">حد أدنى عرض:</label><input type="number" id="szCatFreeW" class="input" min="0" max="360" placeholder="تلقائي">
+                    <span class="sizing-sep">—</span>
+                    <label for="szCatFreeH">ارتفاع:</label><input type="number" id="szCatFreeH" class="input" min="0" max="120" placeholder="تلقائي">
+                  </div>
+                </div>
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_wa" data-default-tab="ui" data-opt-label="4. زر إرسال الطلب واتساب بالسلة">
+                  <span class="sizing-name">4. زر إرسال الطلب واتساب بالسلة</span>
+                  <div class="sizing-pair">
+                    <label for="szWaW">حد أدنى عرض:</label><input type="number" id="szWaW" class="input" min="0" max="900" placeholder="100%">
+                    <span class="sizing-sep">—</span>
+                    <label for="szWaH">ارتفاع:</label><input type="number" id="szWaH" class="input" min="0" max="120" placeholder="تلقائي">
+                  </div>
+                </div>
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_browse_cats" data-default-tab="ui" data-opt-label="5. زر تصفح أقسام المنيو">
+                  <span class="sizing-name">5. زر تصفح أقسام المنيو</span>
+                  <div class="sizing-pair">
+                    <label for="szBrowseCatsW">حد أدنى عرض:</label><input type="number" id="szBrowseCatsW" class="input" min="0" max="900" placeholder="100%">
+                    <span class="sizing-sep">—</span>
+                    <label for="szBrowseCatsH">ارتفاع:</label><input type="number" id="szBrowseCatsH" class="input" min="0" max="120" placeholder="تلقائي">
+                  </div>
+                </div>
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_tags" data-default-tab="ui" data-opt-label="6. أزرار الوسوم / الفلاتر السريعة">
+                  <span class="sizing-name">6. أزرار الوسوم / الفلاتر السريعة</span>
+                  <div class="sizing-pair">
+                    <label for="szTagsW">حد أدنى عرض:</label><input type="number" id="szTagsW" class="input" min="0" max="320" placeholder="تلقائي">
+                    <span class="sizing-sep">—</span>
+                    <label for="szTagsH">ارتفاع:</label><input type="number" id="szTagsH" class="input" min="0" max="100" placeholder="تلقائي">
+                  </div>
+                </div>
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_my_orders" data-default-tab="ui" data-opt-label="7. زر متابعة طلباتي">
+                  <span class="sizing-name">7. زر متابعة طلباتي</span>
+                  <div class="sizing-pair">
+                    <label for="szMyOrdersW">حد أدنى عرض:</label><input type="number" id="szMyOrdersW" class="input" min="0" max="420" placeholder="تلقائي">
+                    <span class="sizing-sep">—</span>
+                    <label for="szMyOrdersH">ارتفاع:</label><input type="number" id="szMyOrdersH" class="input" min="0" max="110" placeholder="تلقائي">
+                  </div>
+                </div>
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_clear_cart" data-default-tab="ui" data-opt-label="8. زر إفراغ السلة">
+                  <span class="sizing-name">8. زر إفراغ السلة</span>
+                  <div class="sizing-pair">
+                    <label for="szClearCartW">حد أدنى عرض:</label><input type="number" id="szClearCartW" class="input" min="0" max="900" placeholder="100%">
+                    <span class="sizing-sep">—</span>
+                    <label for="szClearCartH">ارتفاع:</label><input type="number" id="szClearCartH" class="input" min="0" max="110" placeholder="تلقائي">
+                  </div>
+                </div>
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_order_type" data-default-tab="ui" data-opt-label="9. أزرار أنواع الطلب (دليفري/تيك أواي/صالة)">
+                  <span class="sizing-name">9. أزرار أنواع الطلب (دليفري / تيك أواي / صالة)</span>
+                  <div class="sizing-pair">
+                    <label for="szOrderTypeW">حد أدنى عرض:</label><input type="number" id="szOrderTypeW" class="input" min="0" max="320" placeholder="تلقائي">
+                    <span class="sizing-sep">—</span>
+                    <label for="szOrderTypeH">ارتفاع:</label><input type="number" id="szOrderTypeH" class="input" min="0" max="110" placeholder="تلقائي">
+                  </div>
+                </div>
+                <div class="sizing-row" data-setting-item data-opt-id="opt_sz_logo_cover" data-default-tab="ui" data-opt-label="10. لوجو المكان (وضع الغلاف)">
+                  <span class="sizing-name">10. لوجو المكان (وضع الغلاف)</span>
+                  <div class="sizing-pair">
+                    <label for="szLogoCoverW">عرض (%):</label><input type="number" id="szLogoCoverW" class="input" min="0" max="1200" placeholder="100">
+                    <span class="sizing-sep">—</span>
+                    <label for="szLogoCoverH">ارتفاع (px):</label><input type="number" id="szLogoCoverH" class="input" min="0" max="420" placeholder="130">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="ui" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="ui"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab: Items Settings (Dedicated Tab for Items, Fixed Sizes, Inventory, Tags & Auto-Translate) -->
+          <div class="settings-subpane" data-stab-pane="items">
+            <div class="card" data-settings-card data-card-id="card_items_behavior" data-default-tab="items" data-card-label="إعدادات سلوك الأصناف والترجمة والخصم" data-keywords="اصناف وقت تجهيز ترجمة تلقائية انجليزي حجم فوري شارة خصم تقريب prep time translate badge rounding">
+              <h3 class="card-title">🏷️ سلوك الأصناف والترجمة والخصم</h3>
+              <div class="form-grid-2">
+                <div>
+                  <div data-setting-item data-opt-id="opt_show_prep_time" data-default-tab="items" data-opt-label="إظهار وقت التجهيز للأصناف"><label class="switch-row"><input type="checkbox" id="setShowPrepTime" checked> إظهار حقل ووقت التجهيز للأصناف (يُعطّل افتراضياً للمحلات والماركت)</label></div>
+                  <div data-setting-item data-opt-id="opt_auto_translate_en" data-default-tab="items" data-opt-label="الترجمة التلقائية للإنجليزية عند الحفظ"><label class="switch-row"><input type="checkbox" id="setAutoTranslateEn" checked> ترجمة أسماء الأصناف والأقسام والوسوم تلقائياً للإنجليزية عند الحفظ إذا تُركت فارغة</label></div>
+                  <div data-setting-item data-opt-id="opt_instant_size" data-default-tab="items" data-opt-label="إضافة الصنف فوراً عند الضغط على الحجم"><label class="switch-row"><input type="checkbox" id="setInstantAddOnSize"> إضافة الصنف للسلة فوراً بمجرد الضغط على الحجم</label></div>
+                  <div data-setting-item data-opt-id="opt_show_disc_badge" data-default-tab="items" data-opt-label="إظهار شارة الخصم البارزة"><label class="switch-row"><input type="checkbox" id="setShowDiscountBadge" checked> إظهار شارة الخصم البارزة على كروت الأصناف المخفّضة</label></div>
+                  <div data-setting-item data-opt-id="opt_enable_option_groups" data-default-tab="items" data-opt-label="تفعيل مجموعات الخيارات في كارت الصنف"><label class="switch-row"><input type="checkbox" id="setEnableOptionGroups" checked> تفعيل مجموعات الخيارات (Option Groups — إجباري / اختياري) في كارت الصنف</label></div>
+                  <div data-setting-item data-opt-id="opt_enable_item_gallery" data-default-tab="items" data-opt-label="تفعيل الصور الإضافية للصنف"><label class="switch-row"><input type="checkbox" id="setEnableItemGallery" checked> تفعيل الصور الإضافية للصنف (معرض 2–4 صور) في كارت الصنف</label></div>
+                </div>
+                <div>
+                  <div data-setting-item data-opt-id="opt_disc_badge_style" data-default-tab="items" data-opt-label="شكل شارة الخصم في المنيو">
+                    <label class="field-label" for="setDiscountBadgeStyle">شكل شارة الخصم في المنيو:</label>
+                    <select id="setDiscountBadgeStyle" class="input">
+                      <option value="ribbon">شريط زاوية مائل بارز (Ribbon)</option>
+                      <option value="pulse">شارة نبض متحركة بارزة (Pulse)</option>
+                      <option value="savings">شارة نسبة الخصم + مبلغ التوفير (🔥 خصم % • وفّرت)</option>
+                    </select>
+                  </div>
+                  <div data-setting-item data-opt-id="opt_disc_rounding" data-default-tab="items" data-opt-label="تقريب سعر الصنف وقت تطبيق الخصومات">
+                    <label class="field-label" for="setDiscountRounding">تقريب سعر الصنف وقت تطبيق الخصومات (%):</label>
+                    <select id="setDiscountRounding" class="input">
+                      <option value="none">بدون تقريب (السعر الدقيق)</option>
+                      <option value="1">لأقرب 1 جنيه (عدد صحيح)</option>
+                      <option value="5">لأقرب 5 جنيه</option>
+                      <option value="10">لأقرب 10 جنيه</option>
+                    </select>
+                  </div>
+                  <div data-setting-item data-opt-id="opt_menu_card_layout" data-default-tab="items" data-opt-label="نمط عرض كروت الأصناف في المنيو">
+                    <label class="field-label" for="setMenuCardLayout">نمط عرض كروت الأصناف:</label>
+                    <select id="setMenuCardLayout" class="input">
+                      <option value="auto">تلقائي حسب المجال (مطاعم: مدمج | محلات: صور كبيرة)</option>
+                      <option value="restaurant_compact">نمط المطاعم المدمج (صورة جانبية + وصف)</option>
+                      <option value="retail_showcase">نمط المتاجر والصور الكبيرة (صورة واضحة أعلى الكارت)</option>
+                      <option value="compact_list">القائمة المختصرة (مناسبة للماركت والأصناف الكثيرة)</option>
+                    </select>
+                  </div>
+                  <div data-setting-item data-opt-id="opt_card_desktop_cols" data-default-tab="items" data-opt-label="عدد أعمدة الكروت على الكمبيوتر">
+                    <label class="field-label" for="setCardDesktopCols">عدد الأعمدة على الكمبيوتر:</label>
+                    <select id="setCardDesktopCols" class="input">
+                      <option value="auto">تلقائي متجاوب</option>
+                      <option value="2">عمودان (2)</option>
+                      <option value="3">3 أعمدة</option>
+                      <option value="4">4 أعمدة</option>
+                    </select>
+                  </div>
+                  <div data-setting-item data-opt-id="opt_card_show_desc" data-default-tab="items" data-opt-label="إظهار الوصف على كارت الصنف"><label class="switch-row"><input type="checkbox" id="setCardShowDesc" checked> إظهار الوصف المختصر على كارت الصنف</label></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Fixed Preset Sizes / Apparel Sizes -->
+            <div class="card" data-settings-card data-card-id="card_fixed_sizes" data-default-tab="items" data-card-label="الأحجام والمقاسات الثابتة" data-keywords="احجام مقاسات ثابتة سريع ملابس احذية preset sizes apparel">
+              <h3 class="card-title">📏 الأحجام / المقاسات الثابتة (للاختيار السريع عند إضافة صنف)</h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                <input type="text" id="newPresetSizeName" class="input" placeholder="مثال: صغير / وسط / كبير / XL / 42" style="flex:1; min-width:180px;">
+                <button type="button" class="btn btn-success" id="addPresetSizeBtn">+ إضافة مقاس ثابت</button>
+              </div>
+              <div id="presetSizesListHost" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            </div>
+
+            <div class="card" data-settings-card data-card-id="card_inventory_opts" data-default-tab="items" data-card-label="الجرد والمقاسات وتنبيهات توفر الأصناف" data-keywords="جرد مخزون كمية مقاس ملابس احجام انتظار واتساب توفر inventory stock apparel waitlist">
+              <h3 class="card-title">📦 الجرد والمقاسات وتنبيهات توفر الأصناف</h3>
+              <div class="form-grid-2">
+                <div>
+                  <div data-setting-item data-opt-id="opt_enable_inventory" data-default-tab="items" data-opt-label="تفعيل نظام الجرد والكميات المتاحة"><label class="switch-row"><input type="checkbox" id="setEnableInventory"> تفعيل نظام الجرد والكميات المتاحة للأصناف</label></div>
+                  <div data-setting-item data-opt-id="opt_enable_size_inventory" data-default-tab="items" data-opt-label="تفعيل الجرد المنفصل للأحجام والمقاسات"><label class="switch-row"><input type="checkbox" id="setEnableSizeInventory"> تفعيل الجرد المنفصل على مستوى الأحجام والمقاسات</label></div>
+                </div>
+                <div>
+                  <div data-setting-item data-opt-id="opt_enable_apparel_sizes" data-default-tab="items" data-opt-label="تفعيل نظام المقاسات المتعددة للأصناف"><label class="switch-row"><input type="checkbox" id="setEnableApparelSizes"> تفعيل نظام المقاسات المتعددة للأصناف (ملابس، أحذية، أواني، إلكترونيات، إلخ)</label></div>
+                  <div data-setting-item data-opt-id="opt_enable_variant_colors" data-default-tab="items" data-opt-label="تفعيل ألوان المنتجات (متعددة مع أو بدون مقاسات)"><label class="switch-row"><input type="checkbox" id="setEnableVariantColors"> تفعيل ألوان المنتجات (ألوان متعددة للصنف بدون مقاسات ولكل مقاس)</label></div>
+                  <div data-setting-item data-opt-id="opt_auto_decrement_stock" data-default-tab="items" data-opt-label="خصم الكمية تلقائياً عند الطلب"><label class="switch-row"><input type="checkbox" id="setAutoDecrementStock" checked> خصم الكمية المتاحة تلقائياً عند إنشاء طلب جديد</label></div>
+                </div>
+              </div>
+              <div data-setting-item data-opt-id="opt_stock_source_mode" data-default-tab="items" data-opt-label="مصدر حقيقة المخزون وسجل الحركات" style="margin-top:8px;">
+                <label class="field-label" for="setStockSourceMode">مصدر المخزون الرئيسي:</label>
+                <select id="setStockSourceMode" class="input">
+                  <option value="web_master">الموقع هو مصدر المخزون (تفعيل سجل حركات المخزون)</option>
+                  <option value="external_pos_master">برنامج الكاشير الخارجي POS هو مصدر المخزون</option>
+                </select>
+              </div>
+              <div data-setting-item data-opt-id="opt_back_in_stock_tpl" data-default-tab="items" data-opt-label="نموذج رسالة توفر الصنف عبر واتساب" style="margin-top:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+                  <label class="field-label" for="setBackInStockTemplate" style="margin:0;">نموذج رسالة واتساب عند إعادة توفر الصنف:</label>
+                  <button type="button" class="btn btn-sm" id="resetBackInStockTplBtn">↺ افتراضي</button>
+                </div>
+                <textarea id="setBackInStockTemplate" class="input" rows="3" placeholder="مرحباً {customer_name}..."></textarea>
+                <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">
+                  <button type="button" class="btn btn-sm" data-bis-var="{customer_name}">{customer_name}</button>
+                  <button type="button" class="btn btn-sm" data-bis-var="{item_name}">{item_name}</button>
+                  <button type="button" class="btn btn-sm" data-bis-var="{size_name}">{size_name}</button>
+                  <button type="button" class="btn btn-sm" data-bis-var="{place_name}">{place_name}</button>
+                  <button type="button" class="btn btn-sm" data-bis-var="{price}">{price}</button>
+                  <button type="button" class="btn btn-sm" data-bis-var="{qty}">{qty}</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tags / Quick Filters CRUD -->
+            <div class="card" data-settings-card data-card-id="card_ui_tags" data-default-tab="items" data-card-label="إدارة الوسوم (الفلاتر السريعة)" data-keywords="وسوم فلاتر سريعة تاج حار عائلي اكثر طلبا جديد tags quick filters">
+              <h3 class="card-title">🔖 إدارة الوسوم (الفلاتر السريعة)</h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                <input type="text" id="newTagName" class="input" placeholder="اسم الوسم بالعربية (مثال: مشوي على الفحم)" style="flex:1; min-width:160px;">
+                <input type="text" id="newTagNameEn" class="input" dir="ltr" placeholder="English Name (optional — يُترجم تلقائياً)" style="flex:1; min-width:160px;">
+                <button type="button" class="btn btn-success" id="addTagBtn">+ إضافة وسم</button>
+              </div>
+              <div id="tagsListHost"></div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="items" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="items"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 2: Orders, Tables Columns, Print, Sound & WhatsApp -->
+          <div class="settings-subpane" data-stab-pane="orders">
+            <div class="card" data-settings-card data-card-id="card_orders_general" data-default-tab="orders" data-card-label="قواعد الطلبات ومتابعة طلباتي والتقريب" data-keywords="متابعة طلباتي تقريب اجمالي فاتورة rounding myorders">
+              <h3 class="card-title">🧾 قواعد الطلبات ومتابعة طلباتي والتقريب</h3>
+              <div class="form-grid-2">
+                <div>
+                  <div data-setting-item data-opt-id="opt_myorders_mode" data-default-tab="orders" data-opt-label="حالة شاشة متابعة طلباتي">
+                    <label class="field-label" for="setMyOrdersMode">حالة شاشة «متابعة طلباتي» للعميل:</label>
+                    <select id="setMyOrdersMode" class="input">
+                      <option value="always">مفعّلة دائماً في المنيو (افتراضي)</option>
+                      <option value="after_order">تظهر فقط بعد قيام العميل بأول طلب</option>
+                      <option value="disabled">معطّلة تماماً (إخفاء الزر والشاشة — يكتفي بالحفظ/واتساب)</option>
+                    </select>
+                  </div>
+                  <div data-setting-item data-opt-id="opt_myorders_pos" data-default-tab="orders" data-opt-label="موضع زر متابعة طلباتي">
+                    <label class="field-label" for="setMyOrdersPos">موضع زر «متابعة طلباتي» في المنيو:</label>
+                    <select id="setMyOrdersPos" class="input">
+                      <option value="beside_cart">بجانب زر السلة (الشريط السفلي العائم)</option>
+                      <option value="top_bar">بجوار زر اللغة EN / AR (الشريط العلوي)</option>
+                    </select>
+                  </div>
+                  <div data-setting-item data-opt-id="opt_order_stepper" data-default-tab="orders" data-opt-label="شريط مراحل حالة الطلب"><label class="switch-row"><input type="checkbox" id="setShowOrderStepper"> إظهار شريط مراحل حالة الطلب في شاشة «متابعة طلباتي»</label></div>
+                  <div data-setting-item data-opt-id="opt_hub_kpis" data-default-tab="orders" data-opt-label="شريط المؤشرات التشغيلية السريعة KPIs"><label class="switch-row"><input type="checkbox" id="setShowHubKpis" checked> إظهار شريط المؤشرات التشغيلية (KPIs) في شاشة إدارة المكان</label></div>
+                </div>
+                <div>
+                  <div data-setting-item data-opt-id="opt_inv_rounding" data-default-tab="orders" data-opt-label="تقريب إجمالي الفاتورة النهائي">
+                    <label class="field-label" for="setInvoiceRounding">تقريب إجمالي الفاتورة النهائي:</label>
+                    <select id="setInvoiceRounding" class="input">
+                      <option value="none">بدون تقريب (الإجمالي الدقيق)</option>
+                      <option value="1">لأقرب 1 جنيه (عدد صحيح)</option>
+                      <option value="5">لأقرب 5 جنيه</option>
+                      <option value="10">لأقرب 10 جنيه</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Independent Invoice Table Layout & Column Visibility for all 3 screens -->
+            <div class="card" data-settings-card data-card-id="card_table_layouts" data-default-tab="orders" data-card-label="شكل الفاتورة وأعمدة الجداول (3 شاشات)" data-keywords="شكل فاتورة جدول صفوف اعمدة عمود حجم سعر اجمالي سلة طلبات العملاء متابعة طلباتي columns table layout cart hub myorders">
+              <h3 class="card-title">📊 شكل عرض الفاتورة والتحكم في الأعمدة (مستقل لكل شاشة)</h3>
+              <p style="margin:0 0 10px; font-size:0.78rem; color:var(--text-muted);">عمودا <strong>الصنف</strong> و<strong>الكمية</strong> ثابتان دائماً. يمكنك التبديل بين الجدول والقائمة وإظهار/إخفاء أعمدة الحجم والسعر والإجمالي بشكل مستقل لكل شاشة.</p>
+              <div class="form-grid-3">
+                <div class="table-layout-box" data-setting-item data-opt-id="opt_tbl_cart" data-default-tab="orders" data-opt-label="أعمدة وشكل جدول سلة الطلبات">
+                  <h4>🛒 1. سلة الطلبات (Cart)</h4>
+                  <label class="field-label" for="setCartDisplayMode">طريقة العرض:</label>
+                  <select id="setCartDisplayMode" class="input">
+                    <option value="invoice_table">جدول فاتورة (صفوف وأعمدة — افتراضي)</option>
+                    <option value="cards">بطاقات منفصلة</option>
+                  </select>
+                  <label class="field-label" for="setCartColSize">عمود الحجم:</label>
+                  <select id="setCartColSize" class="input">
+                    <option value="auto">تلقائي عند وجود أحجام (افتراضي)</option>
+                    <option value="show">إظهار دائماً</option>
+                    <option value="hide">إخفاء</option>
+                  </select>
+                  <label class="switch-row"><input type="checkbox" id="setCartColPrice" checked> إظهار عمود السعر</label>
+                  <label class="switch-row"><input type="checkbox" id="setCartColTotal" checked> إظهار عمود إجمالي الصنف</label>
+                </div>
+
+                <div class="table-layout-box" data-setting-item data-opt-id="opt_tbl_hub" data-default-tab="orders" data-opt-label="أعمدة وشكل طلبات العملاء">
+                  <h4>📋 2. طلبات العملاء (إدارة المكان)</h4>
+                  <label class="field-label" for="setHubOrdersDisplayMode">طريقة العرض:</label>
+                  <select id="setHubOrdersDisplayMode" class="input">
+                    <option value="invoice_table">جدول فاتورة (صفوف وأعمدة — افتراضي)</option>
+                    <option value="list">قائمة نصية مختصرة</option>
+                  </select>
+                  <label class="field-label" for="setHubOrdersColSize">عمود الحجم:</label>
+                  <select id="setHubOrdersColSize" class="input">
+                    <option value="show">إظهار دائماً (افتراضي)</option>
+                    <option value="auto">تلقائي عند وجود أحجام</option>
+                    <option value="hide">إخفاء</option>
+                  </select>
+                  <label class="switch-row"><input type="checkbox" id="setHubOrdersColPrice"> إظهار عمود السعر</label>
+                  <label class="switch-row"><input type="checkbox" id="setHubOrdersColTotal"> إظهار عمود إجمالي الصنف</label>
+                </div>
+
+                <div class="table-layout-box" data-setting-item data-opt-id="opt_tbl_myorders" data-default-tab="orders" data-opt-label="أعمدة وشكل متابعة طلباتي">
+                  <h4>🧾 3. متابعة طلباتي (العميل)</h4>
+                  <label class="field-label" for="setMyOrdersDisplayMode">طريقة العرض:</label>
+                  <select id="setMyOrdersDisplayMode" class="input">
+                    <option value="invoice_table">جدول فاتورة (صفوف وأعمدة — افتراضي)</option>
+                    <option value="list">قائمة نصية مختصرة</option>
+                  </select>
+                  <label class="field-label" for="setMyOrdersColSize">عمود الحجم:</label>
+                  <select id="setMyOrdersColSize" class="input">
+                    <option value="auto">تلقائي عند وجود أحجام (افتراضي)</option>
+                    <option value="show">إظهار دائماً</option>
+                    <option value="hide">إخفاء</option>
+                  </select>
+                  <label class="switch-row"><input type="checkbox" id="setMyOrdersColPrice" checked> إظهار عمود السعر</label>
+                  <label class="switch-row"><input type="checkbox" id="setMyOrdersColTotal" checked> إظهار عمود إجمالي الصنف</label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Print & Sound Card -->
+            <div class="card" data-settings-card data-card-id="card_print_sound" data-default-tab="orders" data-card-label="الطباعة الحرارية والتنبيه الصوتي" data-keywords="طباعة فاتورة حرارية باركود qr صوت تنبيه كاشير print thermal sound audio">
+              <h3 class="card-title">🖨️ الطباعة الحرارية 80mm والتنبيه الصوتي</h3>
+              <div class="form-grid-2">
+                <div>
+                  <div data-setting-item data-opt-id="opt_print_enabled" data-default-tab="orders" data-opt-label="تفعيل طباعة فاتورة الكاشير"><label class="switch-row"><input type="checkbox" id="setPrintEnabled"> تفعيل طباعة فاتورة الكاشير الحرارية 80mm (شاشة طلبات العملاء)</label></div>
+                  <div data-setting-item data-opt-id="opt_inv_barcode" data-default-tab="orders" data-opt-label="إظهار الباركود بالفاتورة"><label class="switch-row"><input type="checkbox" id="setShowBarcodeOnInv"> إظهار الباركود في الفاتورة الحرارية</label></div>
+                  <div data-setting-item data-opt-id="opt_inv_qr" data-default-tab="orders" data-opt-label="إظهار QR الفاتورة للكاشير"><label class="switch-row"><input type="checkbox" id="setShowQrOnInv"> إظهار QR الفاتورة للكاشير</label></div>
+                  <div data-setting-item data-opt-id="opt_qr_format" data-default-tab="orders" data-opt-label="صيغة QR الفاتورة">
+                    <label class="field-label" for="setQrFormat">صيغة QR الفاتورة:</label>
+                    <select id="setQrFormat" class="input">
+                      <option value="json">صيغة QR: JSON مضغوط</option>
+                      <option value="csv">صيغة QR: CSV</option>
+                      <option value="text">صيغة QR: نص</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <div data-setting-item data-opt-id="opt_sound_enabled" data-default-tab="orders" data-opt-label="تفعيل التنبيه الصوتي"><label class="switch-row"><input type="checkbox" id="setSoundEnabled"> تفعيل التنبيه الصوتي (شاشة الطلبات فقط)</label></div>
+                  <div data-setting-item data-opt-id="opt_sound_vol" data-default-tab="orders" data-opt-label="مستوى صوت التنبيه">
+                    <label class="field-label">مستوى الصوت (0–100):</label>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                      <input type="range" id="setSoundVolume" min="0" max="100" class="input" style="flex:1;">
+                      <button type="button" class="btn btn-sm btn-primary" id="testAdminSoundBtn">🔊 تجربة الصوت</button>
+                    </div>
+                  </div>
+                  <div data-setting-item data-opt-id="opt_sound_file" data-default-tab="orders" data-opt-label="ملف صوت مخصص للتنبيه">
+                    <label class="field-label">رفع ملف صوت مخصص (يُحفظ في IndexedDB):</label>
+                    <input type="file" id="setSoundFile" accept="audio/*" class="input">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- WhatsApp Message Template Editor -->
+            <div class="card" data-settings-card data-card-id="card_wa_template" data-default-tab="orders" data-card-label="تخصيص نموذج رسالة واتساب" data-keywords="واتساب رسالة نموذج قالب طلب whatsapp template message">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <h3 class="card-title" style="margin:0;">💬 تخصيص نموذج رسالة واتساب</h3>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm" id="resetWaTplBtn">↺ استعادة الافتراضي</button>
+                  <button type="button" class="btn btn-sm btn-success" id="saveWaTplBtn">💾 حفظ القالب</button>
+                </div>
+              </div>
+              <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+                <button type="button" class="btn btn-sm" data-wa-var="{place_name}">{place_name}</button>
+                <button type="button" class="btn btn-sm" data-wa-var="{invoice_no}">{invoice_no}</button>
+                <button type="button" class="btn btn-sm" data-wa-var="{customer_name}">{customer_name}</button>
+                <button type="button" class="btn btn-sm" data-wa-var="{order_type_line}">{order_type_line}</button>
+                <button type="button" class="btn btn-sm" data-wa-var="{payment_line}">{payment_line}</button>
+                <button type="button" class="btn btn-sm" data-wa-var="{items}">{items}</button>
+                <button type="button" class="btn btn-sm" data-wa-var="{total}">{total}</button>
+                <button type="button" class="btn btn-sm" data-wa-var="{note_line}">{note_line}</button>
+              </div>
+              <div data-setting-item data-opt-id="opt_wa_tpl" data-default-tab="orders" data-opt-label="نص قالب رسالة واتساب"><textarea id="setWhatsappTemplate" class="input" rows="7"></textarea></div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="orders" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="orders"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 3: Dine-In Section (Dedicated!) -->
+          <div class="settings-subpane" data-stab-pane="dinein">
+            <div class="card" data-settings-card data-card-id="card_dinein_opts" data-default-tab="dinein" data-card-label="إعدادات الصالة والكابتن" data-keywords="صالة كابتن ويتر طاولة حفظ بدون واتساب اصناف اضافية dinein captain waiter">
+              <h3 class="card-title">🍽️ إعدادات الصالة وملخص الكابتن</h3>
+              <div class="form-grid-2">
+                <div>
+                  <div data-setting-item data-opt-id="opt_enable_dinein" data-default-tab="dinein" data-opt-label="تفعيل الصالة"><label class="switch-row"><input type="checkbox" id="setEnableDineIn"> تفعيل الصالة (طلب من داخل المكان)</label></div>
+                  <div data-setting-item data-opt-id="opt_captain_btn" data-default-tab="dinein" data-opt-label="إظهار ملخص الكابتن عند الصالة فقط"><label class="switch-row"><input type="checkbox" id="setShowCaptainBtn"> إظهار زر ملخص الكابتن / الويتر عند الصالة فقط</label></div>
+                  <div data-setting-item data-opt-id="opt_captain_print_btn" data-default-tab="dinein" data-opt-label="إظهار زر طباعة ملخص الكابتن"><label class="switch-row"><input type="checkbox" id="setShowCaptainPrintBtn" checked> إظهار زر «طباعة» داخل نافذة ملخص الطلب للكابتن</label></div>
+                </div>
+                <div>
+                  <div data-setting-item data-opt-id="opt_save_only_dinein" data-default-tab="dinein" data-opt-label="حفظ بدون واتساب (صالة)"><label class="switch-row"><input type="checkbox" id="setSaveOnlyDineIn"> تفعيل زر «حفظ الطلب بدون واتساب» مع الصالة</label></div>
+                  <div data-setting-item data-opt-id="opt_addon_dinein" data-default-tab="dinein" data-opt-label="أصناف إضافية على طلب محفوظ (صالة)"><label class="switch-row"><input type="checkbox" id="setAddonDineIn"> السماح بإضافة أصناف إضافية على طلب صالة محفوظ</label></div>
+                  <div data-setting-item data-opt-id="opt_addon_max_dinein" data-default-tab="dinein" data-opt-label="مهلة الأصناف الإضافية للصالة">
+                    <label class="field-label" for="setAddonMaxMinsDineIn">مهلة الأصناف الإضافية للصالة (دقائق — 0 بدون حد):</label>
+                    <input type="number" id="setAddonMaxMinsDineIn" class="input" min="0" max="1440" value="30">
+                  </div>
+                </div>
+              </div>
+              <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;">
+              <h4 style="margin:0 0 8px; font-size:0.9rem; color:var(--accent);">💰 الخدمة والضريبة (VAT) على طلبات الصالة</h4>
+              <div class="form-grid-2">
+                <div style="padding:10px; border:1px solid var(--border); border-radius:9px;">
+                  <div data-setting-item data-opt-id="opt_dinein_svc_en" data-default-tab="dinein" data-opt-label="تفعيل الخدمة على طلبات الصالة"><label class="switch-row"><input type="checkbox" id="setDineInServiceEnabled"> تفعيل الخدمة على طلبات الصالة</label></div>
+                  <div data-setting-item data-opt-id="opt_dinein_svc_pct" data-default-tab="dinein" data-opt-label="نسبة الخدمة (%)">
+                    <label class="field-label" for="setDineInServicePct">نسبة الخدمة (%):</label>
+                    <input type="number" id="setDineInServicePct" class="input" min="0" max="100" step="0.5" value="12">
+                  </div>
+                  <div data-setting-item data-opt-id="opt_dinein_svc_base" data-default-tab="dinein" data-opt-label="طريقة حساب الخدمة (بعد/قبل الخصم)">
+                    <label class="field-label" for="setDineInServiceBase">تُحسب الخدمة على:</label>
+                    <select id="setDineInServiceBase" class="input">
+                      <option value="after_discount">إجمالي الفاتورة بعد الخصم (الصح محاسبياً — افتراضي)</option>
+                      <option value="before_discount">إجمالي الفاتورة قبل الخصم</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="padding:10px; border:1px solid var(--border); border-radius:9px;">
+                  <div data-setting-item data-opt-id="opt_dinein_tax_en" data-default-tab="dinein" data-opt-label="تفعيل الضريبة على طلبات الصالة"><label class="switch-row"><input type="checkbox" id="setDineInTaxEnabled"> تفعيل الضريبة (VAT) على طلبات الصالة</label></div>
+                  <div data-setting-item data-opt-id="opt_dinein_tax_pct" data-default-tab="dinein" data-opt-label="نسبة الضريبة (%)">
+                    <label class="field-label" for="setDineInTaxPct">نسبة الضريبة (%):</label>
+                    <input type="number" id="setDineInTaxPct" class="input" min="0" max="100" step="0.5" value="14">
+                  </div>
+                  <div data-setting-item data-opt-id="opt_dinein_tax_base" data-default-tab="dinein" data-opt-label="طريقة حساب الضريبة (بعد/قبل الخصم)">
+                    <label class="field-label" for="setDineInTaxBase">تُحسب الضريبة على:</label>
+                    <select id="setDineInTaxBase" class="input">
+                      <option value="after_discount">إجمالي الفاتورة بعد الخصم (الصح ضريبياً — افتراضي)</option>
+                      <option value="before_discount">إجمالي الفاتورة قبل الخصم</option>
+                    </select>
+                  </div>
+                  <div data-setting-item data-opt-id="opt_dinein_tax_incl_svc" data-default-tab="dinein" data-opt-label="الضريبة بعد إضافة الخدمة أم مستقلة">
+                    <label class="field-label" for="setDineInTaxIncludesService">ترتيب الخدمة والضريبة عند تفعيلهما معاً:</label>
+                    <select id="setDineInTaxIncludesService" class="input">
+                      <option value="after_service">الضريبة بعد إضافة الخدمة (الصحيح ضريبياً — افتراضي)</option>
+                      <option value="separate">الضريبة على الصافي فقط (بدون الخدمة)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" data-settings-card data-card-id="card_tables_qr" data-default-tab="dinein" data-card-label="عدد الطاولات وتوليد QR لكل طاولة" data-keywords="طاولات صالة qr توليد باركود طباعة pdf github رابط المنيو tables qrcode dinein">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <h3 class="card-title" style="margin:0;">📱 عدد الطاولات وتوليد QR لكل طاولة</h3>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-success" id="openStorePermanentQrBtn">📲 طباعة QR المنيو الدائم</button>
+                  <button type="button" class="btn btn-sm btn-primary" id="genTablesQrBtn">📱 توليد QR الطاولات</button>
+                  <button type="button" class="btn btn-sm btn-success" id="saveTablesPdfBtn">📄 حفظ PDF / طباعة A4</button>
+                  <button type="button" class="btn btn-sm" id="printTablesQrBtn">🖨️ طباعة الكروت</button>
+                </div>
+              </div>
+              <div class="alert-box" id="qrLocalhostWarn" style="display:none;"></div>
+              <div class="form-grid-2" style="margin-bottom:10px;">
+                <div data-setting-item data-opt-id="opt_table_count" data-default-tab="dinein" data-opt-label="عدد الطاولات في المكان">
+                  <label class="field-label" for="setTableCount">عدد الطاولات في المكان (صالة):</label>
+                  <input type="number" id="setTableCount" class="input" min="1" max="200" value="10">
+                </div>
+                <div data-setting-item data-opt-id="opt_site_url" data-default-tab="dinein" data-opt-label="رابط المنيو الأونلاين للطاولات">
+                  <label class="field-label" for="setSiteUrl">رابط المنيو الأونلاين (مثال: رابط GitHub Pages لتوليد QR يعمل على موبايلات العملاء):</label>
+                  <input type="url" id="setSiteUrl" class="input" dir="ltr" placeholder="https://menu.bederpos.com">
+                </div>
+              </div>
+              <div class="qr-tables-grid" id="tablesQrGridHost"></div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="dinein" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="dinein"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 4: Delivery Section (Dedicated!) -->
+          <div class="settings-subpane" data-stab-pane="delivery">
+            <div class="card" data-settings-card data-card-id="card_delivery_opts" data-default-tab="delivery" data-card-label="إعدادات الدليفري والتوصيل" data-keywords="دليفري توصيل حفظ بدون واتساب اصناف اضافية delivery">
+              <h3 class="card-title">🛵 إعدادات الدليفري والتوصيل</h3>
+              <div class="form-grid-2">
+                <div>
+                  <div data-setting-item data-opt-id="opt_enable_delivery" data-default-tab="delivery" data-opt-label="تفعيل الدليفري"><label class="switch-row"><input type="checkbox" id="setEnableDelivery"> تفعيل الدليفري (التوصيل للمنازل)</label></div>
+                  <div data-setting-item data-opt-id="opt_save_only_delivery" data-default-tab="delivery" data-opt-label="حفظ بدون واتساب (دليفري)"><label class="switch-row"><input type="checkbox" id="setSaveOnlyDelivery"> تفعيل زر «حفظ الطلب بدون واتساب» مع الدليفري</label></div>
+                  <div data-setting-item data-opt-id="opt_show_zones_hub" data-default-tab="delivery" data-opt-label="إظهار مناطق التوصيل داخل إدارة المكان"><label class="switch-row"><input type="checkbox" id="setShowZonesInHub"> إظهار تبويب «مناطق وأسعار التوصيل» داخل شاشة «إدارة المكان» (يتحكم فيه المطعم بكلمة سر مستقلة)</label></div>
+                </div>
+                <div>
+                  <div data-setting-item data-opt-id="opt_addon_delivery" data-default-tab="delivery" data-opt-label="أصناف إضافية على طلب محفوظ (دليفري)"><label class="switch-row"><input type="checkbox" id="setAddonDelivery"> السماح بإضافة أصناف إضافية على طلب دليفري محفوظ</label></div>
+                  <div data-setting-item data-opt-id="opt_addon_max_delivery" data-default-tab="delivery" data-opt-label="مهلة الأصناف الإضافية للدليفري">
+                    <label class="field-label" for="setAddonMaxMinsDelivery">مهلة الأصناف الإضافية للدليفري (دقائق — 0 بدون حد):</label>
+                    <input type="number" id="setAddonMaxMinsDelivery" class="input" min="0" max="1440" value="15">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" data-settings-card data-card-id="card_delivery_zones" data-default-tab="delivery" data-card-label="مناطق وأسعار التوصيل" data-keywords="مناطق التوصيل دليفري اسعار delivery zones fee">
+              <h3 class="card-title">🗺️ مناطق وأسعار التوصيل</h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                <input type="text" id="newZoneName" class="input" placeholder="اسم المنطقة" style="flex:1;">
+                <input type="number" id="newZoneFee" class="input" placeholder="السعر" min="0" style="width:120px;">
+                <button type="button" class="btn btn-success" id="addZoneBtn">+ إضافة</button>
+              </div>
+              <div id="zonesListHost"></div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="delivery" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="delivery"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 5: Dedicated Pickup / Takeaway Section -->
+          <div class="settings-subpane" data-stab-pane="pickup">
+            <div class="card" data-settings-card data-card-id="card_pickup_opts" data-default-tab="pickup" data-card-label="إعدادات التيك أواي والاستلام من الفرع" data-keywords="تيك اواي استلام فرع حفظ بدون واتساب اصناف اضافية مهلة pickup takeaway">
+              <h3 class="card-title">🛍️ إعدادات التيك أواي والاستلام من الفرع</h3>
+              <div class="form-grid-2">
+                <div>
+                  <div data-setting-item data-opt-id="opt_enable_pickup" data-default-tab="pickup" data-opt-label="تفعيل التيك أواي"><label class="switch-row"><input type="checkbox" id="setEnablePickup"> تفعيل التيك أواي (الاستلام من الفرع)</label></div>
+                  <div data-setting-item data-opt-id="opt_save_only_pickup" data-default-tab="pickup" data-opt-label="حفظ بدون واتساب (تيك أواي)"><label class="switch-row"><input type="checkbox" id="setSaveOnlyPickup"> تفعيل زر «حفظ الطلب بدون واتساب» مع التيك أواي</label></div>
+                </div>
+                <div>
+                  <div data-setting-item data-opt-id="opt_addon_pickup" data-default-tab="pickup" data-opt-label="أصناف إضافية على طلب محفوظ (تيك أواي)"><label class="switch-row"><input type="checkbox" id="setAddonPickup"> السماح بإضافة أصناف إضافية على طلب تيك أواي محفوظ</label></div>
+                  <div data-setting-item data-opt-id="opt_addon_max_mins" data-default-tab="pickup" data-opt-label="مهلة الأصناف الإضافية للتيك أواي">
+                    <label class="field-label" for="setAddonMaxMinutes">مهلة الأصناف الإضافية للتيك أواي (دقائق — 0 بدون حد):</label>
+                    <input type="number" id="setAddonMaxMinutes" class="input" min="0" max="1440" value="20">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="pickup" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="pickup"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 5: Labels & Custom Texts -->
+          <div class="settings-subpane" data-stab-pane="labels">
+            <div class="card" data-settings-card data-card-id="card_labels_mgr" data-default-tab="labels" data-card-label="إدارة المسميات والنصوص (Labels)" data-keywords="مسميات نصوص ازرار قائمة منسدلة اصناف اضافية دفعة اضافية labels text buttons">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <h3 class="card-title" style="margin:0;">🏷️ إدارة المسميات والنصوص (Labels)</h3>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm" id="resetLabelsBtn">↺ استعادة الافتراضي</button>
+                  <button type="button" class="btn btn-sm btn-success" id="saveLabelsBtn">💾 حفظ المسميات</button>
+                </div>
+              </div>
+              <input type="search" id="labelsSearchInput" class="input" placeholder="ابحث عن زر أو مسمى (مثال: أصناف إضافية، متابعة طلباتي، السلة، دليفري، منسدلة)..." style="margin-bottom:10px;">
+              <div id="labelsEditorHost"></div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="labels" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="labels"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 6: Security & Permissions (RBAC) -->
+          <div class="settings-subpane" data-stab-pane="security">
+            <div class="card" data-settings-card data-card-id="card_hub_locks" data-default-tab="security" data-card-label="أقفال وتبويبات شاشة إدارة المكان" data-keywords="قفل ادارة المكان طلبات العملاء كوبونات خصم الحظ manage lock permissions">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <h3 class="card-title" style="margin:0;">🛡️ أقفال وتبويبات شاشة «إدارة المكان»</h3>
+                <a href="./manage.html" target="_blank" class="btn btn-sm btn-primary">🖥️ فتح manage.html</a>
+              </div>
+              <div class="form-grid-2">
+                <div>
+                  <div data-setting-item data-opt-id="opt_show_hub_btn" data-default-tab="security" data-opt-label="إظهار زر إدارة المكان أسفل المنيو"><label class="switch-row"><input type="checkbox" id="setShowPlaceHubBtnInMenu"> إظهار زر «إدارة المكان» أسفل المنيو (عند إلغائه يُدخل عبر manage.html فقط)</label></div>
+                  <div data-setting-item data-opt-id="opt_lock_hub_entry" data-default-tab="security" data-opt-label="قفل الدخول لشاشة إدارة المكان"><label class="switch-row"><input type="checkbox" id="setLockPlaceHubEntry"> قفل الدخول لشاشة «إدارة المكان» بكلمة سر مستقلة</label></div>
+                  <div data-setting-item data-opt-id="opt_lock_orders_tab" data-default-tab="security" data-opt-label="قفل تبويب طلبات العملاء"><label class="switch-row"><input type="checkbox" id="setLockOrdersTab"> قفل تبويب «طلبات العملاء» بكلمة سر مستقلة</label></div>
+                </div>
+                <div>
+                  <div data-setting-item data-opt-id="opt_show_coupons_hub" data-default-tab="security" data-opt-label="إظهار تبويب الكوبونات وعروض الأصناف"><label class="switch-row"><input type="checkbox" id="setShowCouponsInHub"> إظهار تبويب الكوبونات وعروض الأصناف داخل إدارة المكان</label></div>
+                  <div data-setting-item data-opt-id="opt_show_stats_hub" data-default-tab="security" data-opt-label="إظهار تبويب الإحصاءات المستقل"><label class="switch-row"><input type="checkbox" id="setShowStatsInHub" checked> إظهار تبويب «📊 الإحصاءات» المحمي داخل إدارة المكان</label></div>
+                  <div data-setting-item data-opt-id="opt_show_lucky_hub" data-default-tab="security" data-opt-label="إظهار أداة خصم الحظ الترحيبي"><label class="switch-row"><input type="checkbox" id="setShowLuckyInTools" checked> إظهار أداة «خصم الحظ الترحيبي» داخل تبويب الأدوات المستقبلية بإدارة المكان</label></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" data-settings-card data-card-id="card_rbac_passwords" data-default-tab="security" data-card-label="كلمات السر والأمان (RBAC)" data-keywords="امان كلمات السر باسوورد قفل دخول صلاحيات خاصة ادارة المكان طلبات rbac password security">
+              <h3 class="card-title">🔑 كلمات السر والأمان (RBAC)</h3>
+              <div class="form-grid-2">
+                <div data-setting-item data-opt-id="opt_pw_admin" data-default-tab="security" data-opt-label="كلمة سر الإدارة (admin)">
+                  <label class="field-label">كلمة سر الإدارة (admin):</label>
+                  <div style="display:flex; gap:6px;"><input type="password" id="pwAdmin" class="input"><button type="button" class="btn btn-sm" data-toggle-pw="pwAdmin" title="إظهار / إخفاء">👁️</button><button type="button" class="btn btn-primary" data-save-role="admin" data-input="pwAdmin">حفظ</button></div>
+                  <small id="hintRoleAdmin" style="font-size:0.74rem;"></small>
+                </div>
+                <div data-setting-item data-opt-id="opt_auth_lockout_sec" data-default-tab="security" data-opt-label="مدة الانتظار بعد محاولات الدخول الخاطئة (ثوانٍ)">
+                  <label class="field-label" for="setAuthLockoutSeconds">مدة الانتظار بعد محاولات خاطئة (ثانية):</label>
+                  <div style="display:flex; gap:6px; align-items:center;"><input type="number" id="setAuthLockoutSeconds" class="input" min="10" max="600" value="60" style="max-width:130px;"><small style="color:var(--text-muted); font-size:0.74rem;">الافتراضي: 60 ثانية (10–600)</small></div>
+                </div>
+                <div data-setting-item data-opt-id="opt_pw_stats" data-default-tab="security" data-opt-label="كلمة سر تبويب الإحصاءات">
+                  <label class="field-label">تبويب الإحصاءات (إدارة المكان):</label>
+                  <div style="display:flex; gap:6px;"><input type="password" id="pwStats" class="input"><button type="button" class="btn btn-sm" data-toggle-pw="pwStats" title="إظهار / إخفاء">👁️</button><button type="button" class="btn btn-primary" data-save-role="stats" data-input="pwStats">حفظ</button></div>
+                  <small id="hintRoleStats" style="font-size:0.74rem;"></small>
+                </div>
+                <div data-setting-item data-opt-id="opt_pw_place_hub" data-default-tab="security" data-opt-label="كلمة سر دخول إدارة المكان">
+                  <label class="field-label">كلمة سر دخول «إدارة المكان» (مستقلة):</label>
+                  <div style="display:flex; gap:6px;"><input type="password" id="pwPlaceHub" class="input"><button type="button" class="btn btn-sm" data-toggle-pw="pwPlaceHub" title="إظهار / إخفاء">👁️</button><button type="button" class="btn btn-primary" data-save-role="place_hub" data-input="pwPlaceHub">حفظ</button></div>
+                  <small id="hintRolePlaceHub" style="font-size:0.74rem;"></small>
+                </div>
+                <div data-setting-item data-opt-id="opt_pw_orders" data-default-tab="security" data-opt-label="كلمة سر تبويب طلبات العملاء">
+                  <label class="field-label">تبويب طلبات العملاء (مستقلة):</label>
+                  <div style="display:flex; gap:6px;"><input type="password" id="pwOrders" class="input"><button type="button" class="btn btn-sm" data-toggle-pw="pwOrders" title="إظهار / إخفاء">👁️</button><button type="button" class="btn btn-primary" data-save-role="orders" data-input="pwOrders">حفظ</button></div>
+                  <small id="hintRoleOrders" style="font-size:0.74rem;"></small>
+                </div>
+                <div data-setting-item data-opt-id="opt_pw_coupons" data-default-tab="security" data-opt-label="كلمة سر تبويب الكوبونات والعروض">
+                  <label class="field-label">تبويب الكوبونات والعروض:</label>
+                  <div style="display:flex; gap:6px;"><input type="password" id="pwCoupons" class="input"><button type="button" class="btn btn-sm" data-toggle-pw="pwCoupons" title="إظهار / إخفاء">👁️</button><button type="button" class="btn btn-primary" data-save-role="coupons" data-input="pwCoupons">حفظ</button></div>
+                  <small id="hintRoleCoupons" style="font-size:0.74rem;"></small>
+                </div>
+                <div data-setting-item data-opt-id="opt_pw_zones" data-default-tab="security" data-opt-label="كلمة سر تبويب مناطق التوصيل">
+                  <label class="field-label">تبويب مناطق التوصيل (إدارة المكان):</label>
+                  <div style="display:flex; gap:6px;"><input type="password" id="pwZones" class="input"><button type="button" class="btn btn-sm" data-toggle-pw="pwZones" title="إظهار / إخفاء">👁️</button><button type="button" class="btn btn-primary" id="saveZonesRoleBtn">حفظ</button></div>
+                  <small id="hintRoleZones" style="font-size:0.74rem;"></small>
+                </div>
+                <div data-setting-item data-opt-id="opt_pw_tools" data-default-tab="security" data-opt-label="كلمة سر تبويب أدوات مستقبلية">
+                  <label class="field-label">تبويب أدوات مستقبلية:</label>
+                  <div style="display:flex; gap:6px;"><input type="password" id="pwTools" class="input"><button type="button" class="btn btn-sm" data-toggle-pw="pwTools" title="إظهار / إخفاء">👁️</button><button type="button" class="btn btn-primary" data-save-role="tools" data-input="pwTools">حفظ</button></div>
+                  <small id="hintRoleTools" style="font-size:0.74rem;"></small>
+                </div>
+                <div data-setting-item data-opt-id="opt_pw_special" data-default-tab="security" data-opt-label="كلمة سر الصلاحيات الخاصة">
+                  <label class="field-label" style="color:var(--warning);">👑 صلاحيات خاصة (تفتح أي تبويب):</label>
+                  <div style="display:flex; gap:6px;"><input type="password" id="pwSpecial" class="input"><button type="button" class="btn btn-sm" data-toggle-pw="pwSpecial" title="إظهار / إخفاء">👁️</button><button type="button" class="btn btn-warn" data-save-role="special" data-input="pwSpecial" data-min="4">حفظ</button></div>
+                  <small id="hintRoleSpecial" style="font-size:0.74rem;"></small>
+                </div>
+              </div>
+            </div>
+
+            <!-- Audit Log Card (Sensitive Actions History) -->
+            <div class="card" data-settings-card data-card-id="card_audit_log" data-default-tab="security" data-card-label="سجل التدقيق والعمليات الحساسة (Audit Log)" data-keywords="تدقيق سجل عمليات حساسة امان وردية audit log security history">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <h3 class="card-title" style="margin:0;">🕵️ سجل التدقيق والعمليات الحساسة (Audit Log)</h3>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <select id="auditLogFilter" class="input" style="width:auto; min-width:150px;">
+                    <option value="all">كل العمليات</option>
+                    <option value="hub_unlock">فتح تبويبات محمية</option>
+                    <option value="order_rejected">رفض طلب</option>
+                    <option value="order_status">تغيير حالة طلب</option>
+                    <option value="coupon_create">إنشاء كوبون</option>
+                    <option value="coupon_toggle">تفعيل/إيقاف كوبون</option>
+                    <option value="coupon_delete">حذف كوبون</option>
+                    <option value="zone_add">إضافة منطقة توصيل</option>
+                    <option value="item_price_update">تعديل سعر صنف</option>
+                    <option value="role_password_change">تغيير كلمة سر</option>
+                    <option value="orders_reset">تصفير الطلبات</option>
+                    <option value="backup_restore">استعادة نسخة</option>
+                  </select>
+                  <button type="button" class="btn btn-sm" id="refreshAuditLogBtn">🔄 تحديث</button>
+                </div>
+              </div>
+              <div id="auditLogHost" style="max-height:320px; overflow-y:auto; font-size:0.8rem;"></div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="security" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="security"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 7: Cloud Sync & Backups -->
+          <div class="settings-subpane" data-stab-pane="cloud">
+            <div class="card" data-settings-card data-card-id="card_supabase_cloud" data-default-tab="cloud" data-card-label="الربط السحابي (Supabase)" data-keywords="سحابي supabase مزامنة رفع ربط cloud api kstorepos">
+              <h3 class="card-title">☁️ الربط السحابي (Supabase PostgreSQL + KStorePOS API)</h3>
+              <div class="form-grid-2">
+                <div><label class="field-label">Supabase Project URL:</label><input type="url" id="sbUrlInput" class="input" dir="ltr" placeholder="https://xxxx.supabase.co"></div>
+                <div><label class="field-label">Supabase Anon Key:</label><input type="password" id="sbKeyInput" class="input" dir="ltr" placeholder="eyJhbGci..."></div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+                <button type="button" class="btn btn-primary" id="sbSaveBtn" data-tooltip="يحفظ رابط ومفتاح مشروع Supabase محلياً في المتصفح للتبديل بين الوضع المحلي والسحابي. اترك الخانتين فارغتين للعودة إلى IndexedDB المحلي.">💾 حفظ إعدادات السحابة</button>
+                <button type="button" class="btn" id="sbTestConnBtn" data-tooltip="يفحص الاتصال الحي بمشروع Supabase ويتأكد أن الجداول (places) جاهزة بعد تشغيل schema.sql.">🔌 اختبار الاتصال بـ Supabase</button>
+                <button type="button" class="btn btn-success" id="sbPushBtn" data-tooltip="يرفع نسخة كاملة من كل البيانات الحالية (الأقسام، الأصناف، الإعدادات، المناطق، الكوبونات، الصلاحيات) ويزامنها داخل قاعدة Supabase السحابية.">⬆️ رفع ومزامنة البيانات المحلية إلى Supabase</button>
+                <button type="button" class="btn btn-warn" id="sbDownloadCfgBtn" data-tooltip="يُنزّل ملف cloud-config.json جاهزاً لوضعه في المجلد الرئيسي للمشروع على GitHub Pages ليتصل موبايل أي عميل بالسحابة تلقائياً.">📥 تنزيل cloud-config.json</button>
+                <button type="button" class="btn" id="migrateMediaToStorageBtn" data-tooltip="يرحّل الصور المخزّنة بصيغة Base64 داخل الجداول إلى Supabase Storage (bederpos-media) لتخفيف قاعدة البيانات وتسريع المنيو.">☁️ ترحيل الصور إلى Storage (bederpos-media)</button>
+              </div>
+              <small id="storageMigrationStatus" style="display:block; margin-top:6px; font-size:0.78rem; color:var(--text-secondary);"></small>
+              <div id="sbSyncStatusBox" style="margin-top:10px; font-size:0.82rem; font-weight:700; line-height:1.6;"></div>
+            </div>
+
+            <div class="card" data-settings-card data-card-id="card_backups_migrate" data-default-tab="cloud" data-card-label="النسخ الاحتياطي والترحيل" data-keywords="نسخ احتياطي استعادة ترحيل عميل قديم تلقائي يومي مجلد مسار backup restore migrate json config daily">
+              <h3 class="card-title">💾 النسخ الاحتياطي الكامل واليومي التلقائي وترحيل عميل قديم</h3>
+              <div data-setting-item data-opt-id="opt_auto_daily_bk" data-default-tab="cloud" data-opt-label="تفعيل النسخ الاحتياطي التلقائي اليومي"><label class="switch-row" style="margin-bottom:6px;"><input type="checkbox" id="setAutoDailyBackup" checked> تفعيل النسخ الاحتياطي التلقائي اليومي (يحتفظ بآخر 7 نسخ داخل المتصفح ويكتبها للمجلد المربوط إن وُجد)</label></div>
+              <div data-setting-item data-opt-id="opt_bk_path_label" data-default-tab="cloud" data-opt-label="مسار الحفظ المرجعي للنسخ" style="margin-bottom:10px;">
+                <label class="field-label" for="setBackupPathLabel">ملاحظة / اسم مسار الحفظ المفضل (مرجعي أونلاين ومحلياً):</label>
+                <input type="text" id="setBackupPathLabel" class="input" placeholder="مثال: D:\Backups\BederPOS أو Google Drive">
+              </div>
+              <div style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:8px;">
+                المجلد المربوط للحفظ التلقائي: <strong id="bkFolderNameLabel" style="color:var(--accent);">التخزين الداخلي للمتصفح / تنزيل يدوي</strong>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                <button type="button" class="btn btn-primary" id="bkSaveAsBtn" data-tooltip="يفتح نافذة اختيار مكان الحفظ (Save As) لتحديد أي مسار على جهازك عند توفر الدعم، ويعمل أونلاين ومحلياً.">📂 اختيار مكان الحفظ وتنزيل النسخة (Save As)</button>
+                <button type="button" class="btn" id="bkPickFolderBtn" data-tooltip="يربط مجلداً محلياً في Chrome/Edge لتُكتب فيه النسخ اليومية التلقائية مباشرة.">📁 ربط مجلد للحفظ التلقائي</button>
+                <button type="button" class="btn btn-sm btn-danger" id="bkClearFolderBtn">✕ إلغاء ربط المجلد</button>
+                <button type="button" class="btn btn-warn" id="bkRunAutoNowBtn">⚡ إنشاء نسخة تلقائية الآن</button>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" id="bkDownloadTenantBtn" data-tooltip="يُنزّل نسخة احتياطية معزولة لهذا العميل فقط (مناسبة لنظام تعدد العملاء دون المساس ببقية العملاء).">📦 تنزيل نسخة هذا العميل (JSON)</button>
+                <label class="btn btn-success" id="bkRestoreLabel" style="cursor:pointer;" data-tooltip="يسترجع نسخة احتياطية محفوظة سابقاً بصيغة BederPOS 2027 JSON ويعيد بناء قاعدة البيانات المحلية بالكامل دون فقدان أي صور أو إعدادات.">🔄 استعادة نسخة 2027<input type="file" id="bkRestoreInput" accept=".json" style="display:none;"></label>
+                <label class="btn btn-warn" id="bkMigrateLegacyLabel" style="cursor:pointer;" data-tooltip="يقرأ ملف عميل من النسخة القديمة (config.js أو JSON قديم) ويحوّله تلقائياً إلى البنية الجديدة مع الحفاظ على الاسم والأقسام والأصناف والأحجام والأوزان وتوليد الباركود المفقود.">🚚 ترحيل ملف عميل قديم (config.js / JSON)<input type="file" id="bkMigrateLegacyInput" accept=".js,.json" style="display:none;"></label>
+              </div>
+              <div style="margin-top:12px;">
+                <div class="field-label">سجل النسخ الاحتياطية الأخيرة (استعادة أو تنزيل فوري):</div>
+                <div id="backupsHistoryHost"></div>
+              </div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="cloud" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="cloud"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 8: Stats, Developer Info & Live Layout Organizer -->
+          <div class="settings-subpane" data-stab-pane="dev">
+            <div class="card" data-settings-card data-card-id="card_visitor_stats" data-default-tab="dev" data-card-label="عدّاد زيارات المنيو" data-keywords="عداد زيارات اجهزة فريدة احصائيات visits analytics devices counter">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <h3 class="card-title" style="margin:0;">📊 عدّاد زيارات المنيو (مخفي — للإدارة فقط)</h3>
+                <button type="button" class="btn btn-sm btn-danger" id="resetVisitsBtn">🔄 تصفير العداد</button>
+              </div>
+              <div class="form-grid-3">
+                <div style="padding:12px; border:1px solid var(--border); border-radius:10px; text-align:center;">
+                  <div style="font-size:0.78rem; color:var(--text-muted);">الأجهزة الفريدة (Unique Devices)</div>
+                  <strong id="statUniqueDevices" style="font-size:1.6rem; color:var(--accent);">0</strong>
+                </div>
+                <div style="padding:12px; border:1px solid var(--border); border-radius:10px; text-align:center;">
+                  <div style="font-size:0.78rem; color:var(--text-muted);">إجمالي الزيارات (Total Visits)</div>
+                  <strong id="statTotalVisits" style="font-size:1.6rem; color:var(--success);">0</strong>
+                </div>
+                <div style="padding:12px; border:1px solid var(--border); border-radius:10px; text-align:center;">
+                  <div style="font-size:0.78rem; color:var(--text-muted);">زيارات اليوم</div>
+                  <strong id="statTodayVisits" style="font-size:1.6rem; color:var(--text-primary);">0</strong>
+                </div>
+              </div>
+              <small id="statLastVisitAt" style="display:block; margin-top:8px; font-size:0.76rem; color:var(--text-muted);">آخر زيارة: —</small>
+            </div>
+
+            <!-- This Store's Desktop POS Integration & Status (Platform tools moved to master.html) -->
+            <div class="card" data-settings-card data-card-id="card_multi_tenant" data-default-tab="dev" data-card-label="ربط الكاشير وحالة هذا المكان (POS)" data-keywords="ربط كاشير pos kstorepos api key suspend تعليق نسخة">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <h3 class="card-title" style="margin:0;">🔗 ربط Desktop POS / KStorePOS وحالة هذا المكان</h3>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-success" id="savePosTenantCfgBtn">💾 حفظ إعدادات POS والحالة</button>
+                </div>
+              </div>
+              <p style="margin:0 0 10px; font-size:0.78rem; color:var(--text-muted);">هذه الإعدادات تخص <strong>هذا المكان فقط</strong>. إدارة المنصة وبيانات المطور والنسخ الكاملة وربط الحسابات تتم من لوحة المطور المستقلة.</p>
+              <div class="form-grid-2">
+                <div data-setting-item data-opt-id="opt_pos_branch_code" data-default-tab="dev" data-opt-label="كود الفرع لبرنامج الكاشير (POS Branch Code)">
+                  <label class="field-label" for="setPosBranchCode">كود الفرع لربط Desktop POS / KStorePOS:</label>
+                  <input type="text" id="setPosBranchCode" class="input" dir="ltr" placeholder="MAIN-01">
+                </div>
+                <div data-setting-item data-opt-id="opt_pos_api_key" data-default-tab="dev" data-opt-label="مفتاح POS API الفريد للعميل">
+                  <label class="field-label" for="setPosApiKey">مفتاح POS API الخاص بهذا العميل:</label>
+                  <div style="display:flex; gap:6px;">
+                    <input type="text" id="setPosApiKey" class="input" dir="ltr" readonly placeholder="bp_pos_...">
+                    <button type="button" class="btn btn-sm" id="genPosApiKeyBtn" title="توليد مفتاح جديد">🎲</button>
+                  </div>
+                </div>
+                <div data-setting-item data-opt-id="opt_tenant_suspended" data-default-tab="dev" data-opt-label="تعليق مؤقت للمتجر">
+                  <label class="switch-row"><input type="checkbox" id="setTenantSuspended"> تعليق مؤقت لهذا العميل فقط (لا يؤثر على باقي العملاء)</label>
+                </div>
+                <div data-setting-item data-opt-id="opt_tenant_suspended_msg" data-default-tab="dev" data-opt-label="رسالة التعليق المؤقت">
+                  <label class="field-label" for="setTenantSuspendedMsg">رسالة التعليق التي تظهر لعملاء هذا المتجر:</label>
+                  <input type="text" id="setTenantSuspendedMsg" class="input" placeholder="هذا المتجر متوقف مؤقتاً للصيانة.">
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Settings Layout Organizer -->
+            <div class="card" data-settings-card data-card-id="card_layout_organizer" data-default-tab="dev" data-card-label="تنظيم أماكن الإعدادات والتبويبات" data-keywords="تنظيم اماكن اعدادات نقل تبويب توزيع organizer layout move tab">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <h3 class="card-title" style="margin:0;">🧩 تنظيم أماكن الإعدادات (نقل أي قسم أو أوبشن بين التبويبات)</h3>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm" id="resetLayoutOrgBtn">↺ استعادة التوزيع الافتراضي</button>
+                  <button type="button" class="btn btn-sm btn-success" id="saveLayoutOrgBtn">💾 حفظ التوزيع</button>
+                </div>
+              </div>
+              <p style="margin:0 0 10px; font-size:0.78rem; color:var(--text-muted);">اختر التبويب المطلوب أمام أي قسم كامل أو أي إعداد فردي، وسيتم نقله فوراً دون فقدان بياناته أو تعطيل وظيفته. يمكنك أيضاً إنشاء تبويب فارغ جديد وتسميته ونقل الإعدادات داخله.</p>
+              <label class="switch-row" style="margin-bottom:10px;"><input type="checkbox" id="setApplyLayoutAllTenants" checked> تطبيق ترتيب ومسميات الإعدادات كـ «استامبة موحّدة» على جميع المتاجر والمطاعم (مع إبقاء تفعيلات كل متجر مستقلة)</label>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; padding:9px; border:1px dashed var(--accent); border-radius:10px;">
+                <input type="text" id="newCustomTabIcon" class="input" placeholder="✨" style="width:68px; text-align:center;" maxlength="4">
+                <input type="text" id="newCustomTabName" class="input" placeholder="اسم التبويب الجديد الفارغ (مثال: تسويق / فروع)" style="flex:1; min-width:180px;">
+                <button type="button" class="btn btn-primary" id="addCustomTabBtn">+ إضافة تبويب فارغ</button>
+              </div>
+              <div class="custom-tabs-chips" id="customTabsManageHost"></div>
+              <div class="form-grid-2" style="margin-bottom:10px;">
+                <input type="search" id="layoutOrgSearch" class="input" placeholder="ابحث عن قسم أو أوبشن لنقله...">
+                <select id="layoutOrgScope" class="input">
+                  <option value="cards">نقل الأقسام / البطاقات الكاملة</option>
+                  <option value="items">نقل الأوبشنات الفردية</option>
+                </select>
+              </div>
+              <div class="layout-org-list" id="layoutOrganizerHost"></div>
+            </div>
+
+            <div class="card settings-moved-slot" data-moved-slot="dev" style="display:none;">
+              <h3 class="card-title">✨ إعدادات منقولة إلى هذا التبويب</h3>
+              <div class="form-grid-2" data-moved-slot-body="dev"></div>
+            </div>
+          </div>
+
+          <!-- Sticky Bottom Unsaved Changes Summary Bar -->
+          <div class="dirty-bar" id="settingsDirtyBar" style="display:none;">
+            <div class="dirty-bar-text" id="settingsDirtySummary">توجد تعديلات غير محفوظة</div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-sm" id="settingsDirtyDiscardBtn">↺ تجاهل</button>
+              <button type="button" class="btn btn-sm btn-success" id="settingsDirtySaveBtn">💾 حفظ التغييرات</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Quick Stock & Back-in-Stock Waitlist Modal -->
+  <div class="backdrop" id="quickStockModalBackdrop">
+    <div class="modal" style="max-width:920px; width:96vw;">
+      <div class="modal-head">
+        <h3>📦 الجرد السريع وقائمة انتظار توفر الأصناف</h3>
+        <button type="button" class="btn btn-sm" id="quickStockCloseBtn">✕</button>
+      </div>
+      <div class="modal-body" style="max-height:76vh; overflow-y:auto;">
+        <div id="quickStockSummaryBar" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-bottom:10px;"></div>
+        <div id="quickStockTabsBar" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+          <button type="button" class="btn btn-sm btn-primary" data-qs-tab="stock">📦 تعديل الجرد</button>
+          <button type="button" class="btn btn-sm" data-qs-tab="waitlist">🔔 قائمة الانتظار <span id="qsTabWaitlistBadge" class="pill" style="margin-inline-start:4px;">0</span></button>
+          <button type="button" class="btn btn-sm" data-qs-tab="movements">📜 سجل الحركات <span id="qsTabMovementsBadge" class="pill" style="margin-inline-start:4px;">0</span></button>
+        </div>
+
+        <div data-qs-pane="stock">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; margin-bottom:8px;">
+            <input type="text" id="quickStockSearch" class="input" placeholder="ابحث باسم الصنف أو الباركود...">
+            <select id="quickStockCategoryFilter" class="input">
+              <option value="">— اختر القسم —</option>
+            </select>
+            <select id="quickStockFilter" class="input">
+              <option value="idle">— اختر حالة العرض —</option>
+              <option value="out">🔴 نفدت الكمية (0)</option>
+              <option value="low">🟠 قاربت على النفاد (≤ 5)</option>
+              <option value="waitlist">🔔 عليها قائمة انتظار</option>
+              <option value="tracked">📦 الأصناف المتتبعة فقط</option>
+              <option value="all">📋 عرض كل الأصناف</option>
+            </select>
+          </div>
+          <div class="form-grid-2" style="margin-bottom:10px; padding:8px; border:1px dashed var(--border); border-radius:8px; background:var(--bg-input);">
+            <select id="quickStockReason" class="input">
+              <option value="restock">📥 توريد / إضافة كمية (restock)</option>
+              <option value="adjustment">⚖️ تعديل جرد (adjustment)</option>
+              <option value="return">↩️ مرتجع عميل (return)</option>
+              <option value="damage">⚠️ تالف / هالك (damage)</option>
+            </select>
+            <input type="text" id="quickStockNote" class="input" placeholder="ملاحظة الحركة (اختياري)...">
+          </div>
+          <div id="quickStockListHost" style="margin-bottom:6px;"></div>
+        </div>
+
+        <div data-qs-pane="waitlist" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+            <strong>🔔 عملاء ينتظرون توفر الأصناف</strong>
+            <button type="button" class="btn btn-sm" id="quickStockRefreshBtn">🔄 تحديث القائمة</button>
+          </div>
+          <div id="quickWaitlistHost"></div>
+        </div>
+
+        <div data-qs-pane="movements" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+            <strong>📜 سجل حركات المخزون (آخر الحركات — وضع web_master)</strong>
+            <select id="quickStockMovementsFilter" class="input" style="width:auto; min-width:140px; padding:4px 8px;">
+              <option value="all">كل الحركات</option>
+              <option value="sale">بيع / طلب</option>
+              <option value="restock">توريد</option>
+              <option value="adjustment">تعديل جرد</option>
+              <option value="return">مرتجع</option>
+              <option value="damage">تالف</option>
+            </select>
+          </div>
+          <div id="quickStockMovementsHost" style="max-height:360px; overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Modal -->
+  <div class="backdrop" id="catModalBackdrop">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-head"><h3 id="catModalTitle">إضافة قسم</h3><button type="button" class="btn btn-sm" id="catModalCloseBtn">✕</button></div>
+      <div class="modal-body">
+        <label class="field-label">اسم القسم بالعربية:</label><input type="text" id="catNameAr" class="input">
+        <label class="field-label">الاسم بالإنجليزية:</label><input type="text" id="catNameEn" class="input" dir="ltr">
+        <label class="field-label">كود KStorePOS (pos_code):</label><input type="text" id="catPosCode" class="input" dir="ltr">
+        <label class="field-label" for="catSortOrder">ترتيب الظهور (الأصغر يظهر أولاً):</label><input type="number" id="catSortOrder" class="input" min="0" step="1">
+        <label class="field-label">الصورة (رابط أو رفع محلي):</label>
+        <input type="text" id="catImageUrl" class="input" dir="ltr">
+        <input type="file" id="catImageFile" accept="image/*" class="input" style="margin-top:6px;">
+        <img id="catImagePreview" class="thumb" style="margin-top:8px; width:64px; height:64px;" alt="">
+      </div>
+      <div class="modal-foot"><button type="button" class="btn btn-success" id="catSaveBtn">حفظ القسم</button></div>
+    </div>
+  </div>
+
+  <!-- Item Modal -->
+  <div class="backdrop" id="itemModalBackdrop">
+    <div class="modal" style="width:min(100%, 820px);">
+      <div class="modal-head"><h3 id="itemModalTitle">إضافة صنف</h3><button type="button" class="btn btn-sm" id="itemModalCloseBtn">✕</button></div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div><label class="field-label">اسم الصنف بالعربية:</label><input type="text" id="itemNameAr" class="input"></div>
+          <div><label class="field-label">الاسم بالإنجليزية:</label><input type="text" id="itemNameEn" class="input" dir="ltr"></div>
+          <div>
+            <label class="field-label">القسم:</label>
+            <div style="display:flex; gap:6px;">
+              <select id="itemCatSelect" class="input" style="flex:1;"></select>
+              <button type="button" class="btn btn-sm btn-primary" id="itemQuickAddCatBtn" title="إضافة قسم جديد فوراً">+</button>
+            </div>
+            <div id="itemQuickCatWrap" style="display:none; margin-top:6px; padding:8px; border:1px dashed var(--accent); border-radius:8px; background:var(--bg-input);">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <input type="text" id="itemQuickCatAr" class="input" placeholder="اسم القسم بالعربية" style="flex:1; min-width:120px;">
+                <input type="text" id="itemQuickCatEn" class="input" dir="ltr" placeholder="EN (تلقائي)" style="flex:1; min-width:100px;">
+                <button type="button" class="btn btn-sm btn-success" id="itemQuickCatSaveBtn">✓ حفظ</button>
+                <button type="button" class="btn btn-sm" id="itemQuickCatCancelBtn">✕</button>
+              </div>
+            </div>
+          </div>
+          <div><label class="field-label">نوع التسعير:</label><select id="itemPricingType" class="input"><option value="unit">سعر موحد</option><option value="sizes">أحجام متعددة</option><option value="weight">بالوزن (كيلو)</option></select></div>
+          <div><label class="field-label">كود KStorePOS (pos_code):</label><input type="text" id="itemPosCode" class="input" dir="ltr"></div>
+          <div>
+            <label class="field-label">الباركود (فريد):</label>
+            <div style="display:flex; gap:6px;"><input type="text" id="itemBarcode" class="input" dir="ltr"><button type="button" class="btn btn-sm" id="itemGenBarcodeBtn">🎲</button></div>
+          </div>
+        </div>
+        <div id="itemUnitPriceWrap" class="form-grid-2" style="margin-top:6px;">
+          <div><label class="field-label">السعر:</label><input type="number" id="itemPrice" class="input" min="0" step="0.5"></div>
+          <div><label class="field-label">السعر قبل الخصم (اختياري):</label><input type="number" id="itemOrigPrice" class="input" min="0" step="0.5"></div>
+        </div>
+        <div id="itemSizesWrap" style="display:none; margin-top:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <strong>الأحجام / المقاسات والأسعار والمخزون</strong>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <select id="itemSizeMode" class="input" style="width:auto; padding:4px 8px;">
+                <option value="size">أحجام</option>
+                <option value="apparel">مقاسات متعددة (S–XXL / أرقام)</option>
+              </select>
+              <button type="button" class="btn btn-sm" id="itemGenSizeBarcodesBtn" title="توليد باركود فرعي فريد للأحجام الفارغة">🏷️ باركود فرعي</button>
+              <button type="button" class="btn btn-sm" id="itemAddApparelPresetsBtn">👕 مقاسات S–XXL</button>
+              <button type="button" class="btn btn-sm btn-primary" id="itemAddSizeBtn">+ إضافة حجم</button>
+            </div>
+          </div>
+          <div id="itemPresetSizesBar" style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:6px;"></div>
+          <div id="itemSizesDraftHost"></div>
+        </div>
+        <div id="itemStockWrap" style="margin-top:8px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input);" class="form-grid-2">
+          <div style="display:flex; align-items:center;"><label class="switch-row"><input type="checkbox" id="itemTrackStock"> تفعيل جرد هذا الصنف</label></div>
+          <div id="itemStockQtyBox">
+            <label class="field-label" id="itemStockQtyLabel" for="itemStockQty">الكمية المتاحة حالياً:</label>
+            <input type="number" id="itemStockQty" class="input" min="0" step="1" placeholder="غير محدود إذا تُركت فارغة">
+            <div id="itemStockAutoBadge" style="display:none; font-size:0.74rem; color:var(--accent); margin-top:4px; font-weight:700;"></div>
+          </div>
+        </div>
+        <div id="itemWeightWrap" style="display:none; margin-top:8px;" class="form-grid-2">
+          <div><label class="field-label">سعر الكيلو:</label><input type="number" id="itemPricePerKg" class="input" min="0" step="0.5"></div>
+          <div><label class="field-label">الأوزان السريعة (كجم مفصولة بفاصلة):</label><input type="text" id="itemWeightPresets" class="input" dir="ltr" placeholder="0.25, 0.5, 0.75, 1"></div>
+        </div>
+        <div class="form-grid-2" style="margin-top:6px;">
+          <div id="itemPrepTimeWrap"><label class="field-label">وقت التجهيز:</label><input type="text" id="itemPrepTime" class="input" placeholder="15-20 دقيقة"></div>
+          <div style="display:flex; align-items:end;"><label class="switch-row"><input type="checkbox" id="itemAvailable" checked> متاح للطلب</label></div>
+        </div>
+        <div id="itemOptionalTogglesBar" style="display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input);">
+          <label class="switch-row" id="itemEnableColorsToggleWrap"><input type="checkbox" id="itemEnableColorsToggle"> 🎨 تفعيل الألوان لهذا الصنف</label>
+          <label class="switch-row" id="itemEnableGalleryToggleWrap"><input type="checkbox" id="itemEnableGalleryToggle"> 🖼️ إضافة صور إضافية (حتى 3 صور)</label>
+        </div>
+        <div id="itemColorsSection" style="display:none; margin-top:8px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <strong>🎨 ألوان الصنف</strong>
+            <span id="itemColorsStockSummary" class="pill ok" style="display:none;"></span>
+          </div>
+          <div id="itemColorPresetsBar" style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:6px;"></div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+            <input type="color" id="itemNewColorHex" value="#111827" style="width:36px; height:34px; padding:1px; border:none; background:transparent; cursor:pointer;" title="درجة اللون">
+            <input type="text" id="itemNewColorName" class="input" placeholder="اسم اللون (مثال: زيتي / نبيتي)" style="flex:1; min-width:130px;">
+            <button type="button" class="btn btn-sm btn-primary" id="itemAddColorBtn">+ إضافة لون</button>
+          </div>
+          <div id="itemColorsDraftHost" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+        </div>
+        <div id="itemOptionGroupsSection" style="margin-top:8px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <strong>🧩 مجموعات الخيارات (Option Groups — إجباري / اختياري)</strong>
+            <button type="button" class="btn btn-sm btn-primary" id="itemAddOptionGroupBtn">+ إضافة مجموعة خيارات</button>
+          </div>
+          <div id="itemOptionGroupsDraftHost"></div>
+        </div>
+        <div style="margin-top:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <strong>✨ خيارات وإضافات الصنف (Add-ons)</strong>
+            <button type="button" class="btn btn-sm btn-primary" id="itemAddAddonBtn">+ إضافة</button>
+          </div>
+          <div id="itemAddonsDraftHost"></div>
+        </div>
+        <div style="margin-top:8px;">
+          <label class="field-label">الوسوم (الفلاتر السريعة للصنف):</label>
+          <div id="itemTagsChecklist" style="display:flex; gap:8px; flex-wrap:wrap; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input);"></div>
+        </div>
+        <label class="field-label">الوصف:</label><textarea id="itemDesc" class="input"></textarea>
+        <label class="field-label">الصورة (رابط أو رفع محلي):</label>
+        <input type="text" id="itemImageUrl" class="input" dir="ltr">
+        <input type="file" id="itemImageFile" accept="image/*" class="input" style="margin-top:6px;">
+        <img id="itemImagePreview" class="thumb" style="margin-top:8px; width:64px; height:64px;" alt="">
+        <div id="itemGallerySection" style="display:none; margin-top:10px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <strong>🖼️ صور إضافية للصنف (حتى 3 صور إضافية — إجمالي 4)</strong>
+            <span style="font-size:0.72rem; color:var(--text-muted);">تُرفع إلى Storage تلقائياً عند تسجيل الدخول السحابي</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+            <input type="text" id="itemGalleryUrlInput" class="input" dir="ltr" placeholder="رابط صورة إضافية (https://...)" style="flex:1; min-width:160px;">
+            <button type="button" class="btn btn-sm btn-primary" id="itemGalleryAddUrlBtn">+ رابط</button>
+          </div>
+          <input type="file" id="itemGalleryFile" accept="image/*" multiple class="input" style="margin-bottom:8px;">
+          <div id="itemGalleryHost" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+        </div>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn btn-success" id="itemSaveBtn">حفظ الصنف</button></div>
+    </div>
+  </div>
+
+  <!-- Inline Section & Options Title Editor Modal -->
+  <div class="backdrop" id="renameSectionBackdrop">
+    <div class="modal" style="max-width:600px;">
+      <div class="modal-head">
+        <h3 id="renameSectionTitle">✏️ تعديل مسمى القسم والأوبشنات</h3>
+        <button type="button" class="btn btn-sm" id="renameSectionCloseBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="renameSectionInput">اسم القسم:</label>
+        <input type="text" id="renameSectionInput" class="input" style="margin-bottom:12px;">
+        <div class="field-label">مسميات الأوبشنات داخل هذا القسم:</div>
+        <div id="renameSectionOptsHost"></div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button type="button" class="btn btn-warn" id="renameSectionResetBtn">↺ استعادة الافتراضي للقسم</button>
+        <button type="button" class="btn btn-success" id="renameSectionSaveBtn">💾 حفظ المسميات</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="adminToastStack"></div>
+
+  <!-- Inline non-module guard: stops silent reload on file:// and guides user to open-admin.bat -->
+  <script>
+    (function () {
+      var errEl = document.getElementById("lockError");
+      var stopReload = function (e) {
+        if (!window.__BP27_ADMIN_READY) {
+          e.preventDefault();
+          if (errEl) {
+            errEl.style.lineHeight = "1.7";
+            errEl.innerHTML = window.location.protocol === "file:"
+              ? "⚠️ لا يمكن تشغيل لوحة التحكم بالفتح المباشر للملف (<code>file://</code>) لأن المتصفح يحظر وحدات JavaScript.<br>شغّل ملف <strong>open-admin.bat</strong> (أو <strong>start-local.bat</strong>) ثم افتح <code>http://127.0.0.1:8080/admin.html</code>."
+              : "⚠️ جاري تحميل مكونات لوحة التحكم... إن استمرت الرسالة حدّث الصفحة بـ <strong>Ctrl + F5</strong>.";
+          }
+        }
+      };
+      var lf = document.getElementById("lockLoginForm");
+      var rf = document.getElementById("lockRecoveryForm");
+      if (lf) lf.addEventListener("submit", stopReload);
+      if (rf) rf.addEventListener("submit", stopReload);
+      if (window.location.protocol === "file:" && errEl) {
+        errEl.style.lineHeight = "1.7";
+        errEl.innerHTML = "⚠️ المتصفح يحظر تشغيل <code>admin.html</code> عند فتحه مباشرة من المجلد (<code>file://</code>).<br>اضغط مرتين على ملف <strong>open-admin.bat</strong> أو <strong>start-local.bat</strong> لفتحه عبر <code>http://127.0.0.1:8080/admin.html</code>.";
+      } else {
+        setTimeout(function () {
+          if (!window.__BP27_ADMIN_READY && errEl && !errEl.textContent) {
+            errEl.innerHTML = "⚠️ تأخر تحميل ملفات النظام. تأكد أن الخادم المحلي (<strong>start-local.bat</strong>) يعمل ثم اضغط <strong>Ctrl + F5</strong>.";
+          }
+        }, 3500);
+      }
+    })();
+  </script>
+  <!-- SheetJS is lazy-loaded inside tab-excel.js ONLY when uploading .xlsx/.xls (never blocks admin startup) -->
+  <script type="module" src="./src/ui/admin/bootstrap.js"></script>
+</body>
+</html>

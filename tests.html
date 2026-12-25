@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BederPOS 2027 — Automated Test Suite</title>
+  <style>
+    body { font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif; background: #0b1120; color: #f8fafc; margin: 0; padding: 24px; }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    .sub { color: #94a3b8; margin: 0 0 18px; font-size: 0.92rem; }
+    .summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+    .pill { padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 0.9rem; background: #1e293b; border: 1px solid #334155; }
+    .pill.ok { background: rgba(16,185,129,0.16); color: #34d399; border-color: rgba(52,211,153,0.45); }
+    .pill.fail { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(248,113,113,0.45); }
+    button { background: #10b981; color: #052e16; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 800; cursor: pointer; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; overflow: hidden; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #1e293b; text-align: right; font-size: 0.88rem; }
+    th { background: #1e293b; color: #cbd5e1; }
+    .badge-ok { color: #34d399; font-weight: 800; }
+    .badge-fail { color: #f87171; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🧪 BederPOS 2027 — لوحة الاختبارات الآلية (Core Phase 1)</h1>
+    <p class="sub">تختبر قاعدة البيانات العلائقية، محوّل Supabase/IndexedDB، ترحيل بيانات «تيجي بالسلامة»، الباركود، التسعير، الكوبونات، فاتورة QR، والتشفير.</p>
+    <button id="runBtn">إعادة تشغيل جميع الاختبارات</button>
+    <div class="summary" id="summary"></div>
+    <table>
+      <thead><tr><th>#</th><th>الحالة</th><th>الاختبار</th><th>التفاصيل</th><th>الوقت</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <script type="module">
+    import { runAllTests } from "./src/tests/suite.js";
+    async function execute() {
+      const sum = document.getElementById("summary");
+      const rows = document.getElementById("rows");
+      sum.innerHTML = `<span class="pill">جاري التشغيل...</span>`;
+      const report = await runAllTests();
+      sum.innerHTML = `
+        <span class="pill">الإجمالي: ${report.total}</span>
+        <span class="pill ok">ناجح: ${report.passed}</span>
+        <span class="pill ${report.failed ? 'fail' : 'ok'}">فشل: ${report.failed}</span>
+      `;
+      rows.innerHTML = report.results.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td class="${r.ok ? 'badge-ok' : 'badge-fail'}">${r.ok ? 'ناجح ✅' : 'فشل ❌'}</td>
+          <td><strong>${r.name}</strong></td>
+          <td>${r.detail}</td>
+          <td>${r.ms} ms</td>
+        </tr>
+      `).join("");
+    }
+    document.getElementById("runBtn").addEventListener("click", execute);
+    execute();
+  </script>
+</body>
+</html>

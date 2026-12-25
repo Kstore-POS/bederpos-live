@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="charcoal-grill">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>إدارة المكان — BederPOS 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script>try{var _t=localStorage.getItem("bederpos_2027_last_theme");if(_t)document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script>
+  <link rel="stylesheet" href="./assets/css/tokens.css">
+  <link rel="stylesheet" href="./assets/css/menu.css">
+  <style>
+    body { padding-bottom: 24px; min-height: 100vh; }
+    .standalone-shell {
+      width: min(100%, 1180px);
+      margin: 0 auto;
+      padding: 14px;
+    }
+    .standalone-hub {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: calc(100vh - 28px);
+      display: flex;
+      flex-direction: column;
+    }
+    .standalone-hub .dialog-head { align-items: center; flex-wrap: wrap; }
+    .standalone-hub .dialog-body { overflow-y: visible; }
+    .hub-orders-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 900px) {
+      .hub-orders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .standalone-hub .tabs-bar { padding: 12px 20px 0; }
+      .standalone-hub .dialog-body { padding: 16px 20px; }
+    }
+    @media (min-width: 1120px) {
+      #hubToolsStats { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body data-standalone-hub="1">
+  <div class="standalone-shell">
+    <div class="standalone-hub" id="placeHubBackdrop">
+      <div class="dialog-head">
+        <div>
+          <h1 class="dialog-title" id="placeHubTitle" style="font-size:1.25rem;">إدارة المكان</h1>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;" id="hubHeaderBadges">
+            <button type="button" class="badge-pill pending" id="hubAudioPermBadge" style="cursor:pointer;">🔇 إذن الصوت متوقف — اضغط للتفعيل</button>
+            <button type="button" class="badge-pill" id="hubTestSoundBtn" style="cursor:pointer;">🔊 اختبار الصوت</button>
+            <span class="badge-pill confirmed" id="hubSpecialBadge" style="display:none;">👑 صلاحيات خاصة نشطة</span>
+            <button type="button" class="badge-pill rejected" id="hubLockSessionBtn" style="display:none; cursor:pointer;">🔒 قفل الجلسة</button>
+          </div>
+        </div>
+        <a href="./index.html" class="btn btn-sm">👁️ عرض المنيو</a>
+      </div>
+
+      <!-- Smart Sync / Offline Temporary Local Banner (hides raw 404/Pause errors from cashier) -->
+      <div id="manageSyncBanner" style="display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 16px; background:rgba(245,158,11,0.16); border-bottom:1px solid var(--warning); color:var(--warning); font-size:0.84rem; font-weight:800;">
+        <span id="manageSyncBannerText">📡 وضع محلي مؤقت — تعذّر الاتصال بالسحابة حالياً. جاري محاولة إعادة الاتصال تلقائياً...</span>
+        <button type="button" class="btn btn-sm btn-warn" id="manageRetrySyncBtn">🔄 إعادة الاتصال الآن</button>
+      </div>
+
+      <!-- Full-Screen Independent Entry Lock Gate -->
+      <form id="hubEntryGate" style="display:none; flex-direction:column; gap:10px; max-width:420px; width:100%; margin:48px auto; padding:0 18px 24px;">
+        <p id="hubEntryPrompt" style="margin:0; color:var(--text-secondary); font-size:0.94rem; text-align:center;">أدخل كلمة مرور إدارة المكان للمتابعة:</p>
+        <div id="hubAuthModeBadge" style="text-align:center; font-size:0.76rem; color:var(--accent); font-weight:700;"></div>
+        <div id="hubEntryEmailWrap" style="display:none;">
+          <input type="email" id="hubEntryEmailInput" class="field-input" dir="ltr" placeholder="البريد الإلكتروني (اختياري لوضع Email/Password)">
+        </div>
+        <input type="password" id="hubEntryInput" class="field-input" placeholder="كلمة المرور أو PIN..." required autofocus>
+        <div id="hubEntryErr" style="color:var(--danger); font-size:0.84rem; font-weight:700; text-align:center;"></div>
+        <button type="submit" class="btn btn-primary">🔓 دخول</button>
+      </form>
+
+      <div class="tabs-bar" id="placeHubTabsBar"></div>
+
+      <div class="dialog-body" id="placeHubBody">
+        <!-- Scoped Tab RBAC Password Gate -->
+        <form id="hubPassGate" style="display:none; flex-direction:column; gap:10px; max-width:420px; margin:24px auto;">
+          <p id="hubPassPrompt" style="margin:0; color:var(--text-secondary); font-size:0.92rem;">أدخل كلمة المرور:</p>
+          <input type="password" id="hubPassInput" class="field-input" placeholder="كلمة المرور..." required>
+          <div id="hubPassErr" style="color:var(--danger); font-size:0.82rem; font-weight:700;"></div>
+          <button type="submit" class="btn btn-primary">🔓 فتح التبويب</button>
+        </form>
+
+        <!-- Tab 1: Orders -->
+        <div id="hubPaneOrders" style="display:block;">
+          <div class="form-grid" style="margin-bottom:8px;">
+            <input type="search" id="hubOrderSearch" class="field-input" placeholder="بحث بالاسم، الهاتف، الفاتورة، أو الصنف...">
+            <select id="hubOrderTypeFilter" class="field-input">
+              <option value="all">كل الأنواع</option>
+              <option value="delivery">دليفري</option>
+              <option value="pickup">تيك أواي</option>
+              <option value="dinein">صالة</option>
+            </select>
+          </div>
+          <div class="chips-row" style="margin-bottom:10px;">
+            <button type="button" class="chip-btn active" data-hubost="pending">طلبات جديدة</button>
+            <button type="button" class="chip-btn" data-hubost="confirmed">تم الاستلام</button>
+            <button type="button" class="chip-btn" data-hubost="ready">جاهز</button>
+            <button type="button" class="chip-btn" data-hubost="delivered">تم التسليم</button>
+            <button type="button" class="chip-btn" data-hubost="rejected">مرفوض</button>
+            <button type="button" class="chip-btn" data-hubost="all">الكل</button>
+          </div>
+          <div id="hubOrdersKpiBar" style="display:none; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; margin-bottom:12px;"></div>
+          <div id="hubOrdersList" class="hub-orders-grid"></div>
+        </div>
+
+        <!-- Tab 2: Coupons & Item Offers -->
+        <div id="hubPaneCoupons" style="display:none;">
+          <div class="subtabs-bar">
+            <button type="button" class="subtab-btn active" id="hubSubCouponsBtn">🎟️ كوبونات الخصم</button>
+            <button type="button" class="subtab-btn" id="hubSubOffersBtn">🏷️ عروض أصناف</button>
+            <button type="button" class="subtab-btn" id="hubSubBundlesBtn">🎁 عروض باكدجات</button>
+          </div>
+
+          <div id="hubCouponsSubpane">
+            <div class="order-card">
+              <div class="form-grid">
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="hubCouponCodeInput" class="field-input" placeholder="كود الكوبون" dir="ltr">
+                  <button type="button" class="btn btn-sm" id="hubGenCouponBtn">🎲</button>
+                </div>
+                <select id="hubCouponFormat" class="field-input">
+                  <option value="text">هيئة: نص مكتوب</option>
+                  <option value="qr">هيئة: QR Code</option>
+                  <option value="barcode">هيئة: باركود</option>
+                </select>
+                <select id="hubCouponType" class="field-input">
+                  <option value="percent">نسبة %</option>
+                  <option value="fixed">مبلغ ثابت</option>
+                  <option value="free_delivery">توصيل مجاني</option>
+                </select>
+                <input type="number" id="hubCouponValue" class="field-input" placeholder="القيمة" min="0" step="0.5">
+                <input type="number" id="hubCouponMin" class="field-input" placeholder="حد أدنى للطلب" min="0">
+                <input type="date" id="hubCouponExpiry" class="field-input">
+                <input type="number" id="hubCouponMaxUses" class="field-input" placeholder="أقصى عدد استخدام كلي (0 = بلا حد)" min="0" step="1">
+                <input type="number" id="hubCouponMaxPerCustomer" class="field-input" placeholder="حد العميل الواحد (1 = مرة لكل عميل)" min="0" step="1" value="1">
+                <select id="hubCouponOrderTypes" class="field-input">
+                  <option value="all">كل أنواع الطلبات</option>
+                  <option value="delivery">دليفري فقط</option>
+                  <option value="pickup">تيك أواي فقط</option>
+                  <option value="dinein">صالة فقط</option>
+                </select>
+                <input type="time" id="hubCouponStartHour" class="field-input" title="بداية وقت التشغيل">
+                <input type="time" id="hubCouponEndHour" class="field-input" title="نهاية وقت التشغيل">
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; font-size:0.78rem;">
+                <span style="font-weight:700;">أيام التشغيل (فارغ = كل الأيام):</span>
+                <label><input type="checkbox" class="hub-cpn-day" value="0"> أحد</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="1"> إثنين</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="2"> ثلاثاء</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="3"> أربعاء</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="4"> خميس</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="5"> جمعة</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="6"> سبت</label>
+              </div>
+              <label style="display:flex; gap:6px; align-items:center; margin-top:6px; font-size:0.8rem; font-weight:700;">
+                <input type="checkbox" id="hubCouponNoStack"> منع جمع الكوبون مع أصناف عليها خصم بالفعل
+              </label>
+              <button type="button" class="btn btn-success" id="hubAddCouponBtn" style="margin-top:8px; width:100%;">+ إنشاء كوبون جديد</button>
+            </div>
+            <div class="form-grid" style="margin-bottom:8px;">
+              <select id="hubCouponStatusFilter" class="field-input">
+                <option value="all">كل الحالات</option>
+                <option value="active">شغالة فقط</option>
+                <option value="expired">منتهية / موقوفة</option>
+              </select>
+              <select id="hubCouponTypeFilter" class="field-input">
+                <option value="all">كل الأنواع</option>
+                <option value="percent">نسبة %</option>
+                <option value="fixed">مبلغ ثابت</option>
+                <option value="free_delivery">توصيل مجاني</option>
+              </select>
+            </div>
+            <div id="hubCouponsList"></div>
+          </div>
+
+          <div id="hubItemOffersSubpane" style="display:none;">
+            <div class="order-card">
+              <div style="margin-bottom:8px;">
+                <label class="field-label" for="offerNameInput">اسم العرض (اختياري):</label>
+                <input type="text" id="offerNameInput" class="field-input" placeholder="مثال: خصم المشويات الأسبوعي">
+              </div>
+              <div class="form-grid">
+                <div>
+                  <label class="field-label" for="offerScopeSelect">نطاق العرض:</label>
+                  <select id="offerScopeSelect" class="field-input">
+                    <option value="item">أصناف محددة (اختيار متعدد)</option>
+                    <option value="category">قسم كامل</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="offerDiscountType">نوع الخصم:</label>
+                  <select id="offerDiscountType" class="field-input">
+                    <option value="percent">نسبة مئوية %</option>
+                    <option value="fixed">مبلغ ثابت (خصم)</option>
+                    <option value="direct_price">سعر عرض مباشر</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="offerDiscountValue">القيمة:</label>
+                  <input type="number" id="offerDiscountValue" class="field-input" min="0" step="0.5" placeholder="مثال: 15">
+                </div>
+              </div>
+              <div id="offerItemBox" style="margin-top:8px;">
+                <input type="search" id="offerItemSearch" class="field-input" placeholder="ابحث عن صنف بالاسم أو الباركود..." style="margin-bottom:6px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                  <span id="offerSelectedCount" style="font-size:0.78rem; font-weight:800; color:var(--accent);">0 صنف محدد</span>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" class="btn btn-sm" id="offerSelectAllBtn">تحديد الظاهر</button>
+                    <button type="button" class="btn btn-sm" id="offerClearSelBtn">إلغاء التحديد</button>
+                  </div>
+                </div>
+                <div id="offerItemsChecklist" class="multi-check-list"></div>
+              </div>
+              <div id="offerCatBox" style="display:none; margin-top:8px;">
+                <label class="field-label" for="offerCatSelect">اختر القسم:</label>
+                <select id="offerCatSelect" class="field-input"></select>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+                <button type="button" class="btn btn-success" id="applyItemOfferBtn" style="flex:1;">✅ تطبيق العرض</button>
+                <button type="button" class="btn btn-danger" id="removeItemOfferBtn">↺ إزالة العرض</button>
+              </div>
+              <div id="offerRoundingBadge" style="font-size:0.78rem; font-weight:700; color:var(--accent); margin-top:6px;"></div>
+            </div>
+          </div>
+
+          <div id="hubBundlesSubpane" style="display:none;">
+            <div class="order-card">
+              <div class="form-grid">
+                <div>
+                  <label class="field-label" for="bundleNameInput">اسم الباكدج / العرض (عربي):</label>
+                  <input type="text" id="bundleNameInput" class="field-input" placeholder="مثال: عرض الصحاب العائلي">
+                </div>
+                <div>
+                  <label class="field-label" for="bundleNameEnInput">اسم العرض بالإنجليزية (اختياري):</label>
+                  <input type="text" id="bundleNameEnInput" class="field-input" dir="ltr" placeholder="Family Friends Bundle">
+                </div>
+              </div>
+              <div style="margin-top:8px;">
+                <label class="field-label">اختر الأصناف المشمولة في الباكدج:</label>
+                <input type="search" id="bundleItemSearch" class="field-input" placeholder="ابحث عن صنف لإضافته للباكدج..." style="margin-bottom:6px;">
+                <div id="bundleItemsChecklist" class="multi-check-list"></div>
+              </div>
+              <div class="form-grid" style="margin-top:8px; align-items:end;">
+                <div>
+                  <div id="bundleOrigSumHint" style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">إجمالي الأصناف المختارة: 0</div>
+                  <label class="field-label" for="bundlePriceInput">سعر الباكدج بعد العرض:</label>
+                  <input type="number" id="bundlePriceInput" class="field-input" min="1" step="0.5" placeholder="مثال: 299">
+                </div>
+                <div>
+                  <button type="button" class="btn btn-success" id="createBundleBtn" style="width:100%;">🎁 إنشاء ونشر عرض الباكدج</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Unified Chronological Active Offers Registry (Discount Offers + Bundles) -->
+          <div id="unifiedActiveOffersSection" style="display:none; margin-top:12px;">
+            <div class="field-label">📋 العروض النشطة (مرتبة حسب التفعيل — اضغط على أي عرض لعرض التفاصيل وتعديله):</div>
+            <div id="activeOffersListHost"></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Future Tools (NO admin.html link here per user requirement #13 — includes Lucky Welcome Discount Campaign) -->
+        <div id="hubPaneTools" style="display:none;">
+          <div class="form-grid" id="hubToolsStats" style="margin-bottom:10px;"></div>
+          <div class="order-card" id="hubLuckyToolCard" style="margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <strong id="hubLuckyCardTitle" style="font-size:0.98rem;">🎁 خصم الحظ الترحيبي</strong>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-warn" id="hubResetLuckyBtn">🔄 بدء حملة جديدة</button>
+                <button type="button" class="btn btn-sm btn-success" id="hubSaveLuckyBtn">💾 حفظ الحملة</button>
+              </div>
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.86rem; font-weight:700; margin-bottom:8px; cursor:pointer;">
+              <input type="checkbox" id="hubLuckyEnabled"> تفعيل الحملة للعملاء عند فتح المنيو (مقفل ضد التحديث)
+            </label>
+            <div class="form-grid">
+              <div><label class="field-label" for="hubLuckyTitle">عنوان رسالة الترحيب:</label><input type="text" id="hubLuckyTitle" class="field-input"></div>
+              <div><label class="field-label" for="hubLuckyMinOrder">الحد الأدنى للطلب:</label><input type="number" id="hubLuckyMinOrder" class="field-input" min="0" value="100"></div>
+              <div><label class="field-label" for="hubLuckyMinPct">أدنى نسبة خصم (%):</label><input type="number" id="hubLuckyMinPct" class="field-input" min="1" max="90" value="5"></div>
+              <div><label class="field-label" for="hubLuckyMaxPct">أقصى نسبة خصم (%):</label><input type="number" id="hubLuckyMaxPct" class="field-input" min="1" max="90" value="20"></div>
+              <div><label class="field-label" for="hubLuckyDurationMins">مدة الصلاحية (دقائق):</label><input type="number" id="hubLuckyDurationMins" class="field-input" min="5" value="60"></div>
+              <div><label class="field-label" for="hubLuckyMaxClaims">الحد الأقصى للعملاء (0 مفتوح):</label><input type="number" id="hubLuckyMaxClaims" class="field-input" min="0" value="50"></div>
+            </div>
+            <small id="hubLuckyStatsLine" style="display:block; margin-top:8px; font-size:0.78rem; color:var(--text-muted);"></small>
+          </div>
+          <div class="order-card" style="text-align:center;">
+            <p style="margin:0; color:var(--text-secondary); font-size:0.86rem;">مساحة جاهزة لإضافة أي أدوات أو تبويبات مستقبلية عبر <code>registerPlaceHubTab()</code>.</p>
+          </div>
+        </div>
+
+        <!-- Tab 4: Delivery Zones Management (RBAC protected, shown when enabled in Delivery settings) -->
+        <div id="hubPaneZones" style="display:none;">
+          <div class="order-card">
+            <div class="form-grid" style="align-items:end;">
+              <div>
+                <label class="field-label" for="hubZoneNameInput">اسم منطقة التوصيل:</label>
+                <input type="text" id="hubZoneNameInput" class="field-input" placeholder="مثال: وسط البلد">
+              </div>
+              <div>
+                <label class="field-label" for="hubZoneFeeInput">سعر التوصيل:</label>
+                <input type="number" id="hubZoneFeeInput" class="field-input" min="0" step="1" placeholder="25">
+              </div>
+            </div>
+            <button type="button" class="btn btn-success" id="hubAddZoneBtn" style="margin-top:8px; width:100%;">+ إضافة منطقة توصيل</button>
+          </div>
+          <div id="hubZonesListHost"></div>
+        </div>
+
+        <!-- Tab 6: Inventory & Back-in-Stock Waitlist -->
+        <div id="hubPaneInventory" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong style="font-size:0.98rem;">📦 الجرد السريع وقائمة انتظار توفر الأصناف</strong>
+            <button type="button" class="btn btn-sm" id="hubRefreshStockBtn">🔄 تحديث</button>
+          </div>
+          <div class="form-grid" style="margin-bottom:10px;">
+            <input type="text" id="hubStockSearch" class="field-input" placeholder="ابحث بالاسم أو الباركود...">
+            <select id="hubStockFilter" class="field-input">
+              <option value="all">كل الأصناف</option>
+              <option value="out">نفدت الكمية فقط (0)</option>
+              <option value="low">قاربت على النفاد (≤ 5)</option>
+              <option value="waitlist">عليها عملاء ينتظرون 🔔</option>
+            </select>
+          </div>
+          <div id="hubStockListHost" style="margin-bottom:14px;"></div>
+          <div class="order-card">
+            <strong style="display:block; margin-bottom:8px;">🔔 عملاء ينتظرون توفر الأصناف</strong>
+            <div id="hubWaitlistHost"></div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Protected Operational Stats & Analytics -->
+        <div id="hubPaneStats" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong style="font-size:0.98rem;">📊 إحصاءات ومؤشرات الأداء اليومية</strong>
+            <button type="button" class="btn btn-sm" id="hubRefreshStatsBtn">🔄 تحديث</button>
+          </div>
+          <div id="hubStatsSummaryHost" class="form-grid" style="margin-bottom:12px;"></div>
+          <div class="order-card" style="margin-bottom:10px;">
+            <strong style="font-size:0.9rem; display:block; margin-bottom:8px;">📦 توزيع طلبات اليوم حسب النوع</strong>
+            <div id="hubStatsTypesHost" class="form-grid"></div>
+          </div>
+          <div class="order-card">
+            <strong style="font-size:0.9rem; display:block; margin-bottom:8px;">🔥 أكثر الأصناف مبيعاً اليوم</strong>
+            <div id="hubStatsTopItemsHost"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Alert Banner for New Orders -->
+  <div class="top-alert" id="newOrderTopAlert" role="alert">
+    <div>
+      <div style="font-weight:800;" id="newOrderAlertTitle">طلب جديد!</div>
+      <div style="font-size:0.8rem;" id="newOrderAlertDesc"></div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button type="button" class="btn btn-sm" id="newOrderAlertView">عرض</button>
+      <button type="button" class="btn btn-sm" id="newOrderAlertClose">✕</button>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script>
+    if (window.location.protocol === "file:") {
+      var g = document.getElementById("hubEntryErr");
+      if (g) g.innerHTML = "⚠️ افتح الصفحة عبر <strong>open-manage.bat</strong> أو <code>http://127.0.0.1:8080/manage.html</code>.";
+    }
+  </script>
+  <script type="module" src="./src/ui/manage/bootstrap.js"></script>
+</body>
+</html>

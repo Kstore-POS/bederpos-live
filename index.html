@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="charcoal-grill">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="BederPOS 2027 — قائمة الطعام التفاعلية">
+  <title>BederPOS 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="manifest" href="./manifest.json">
+  <script>try{var _t=localStorage.getItem("bederpos_2027_last_theme");if(_t)document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script>
+  <link rel="stylesheet" href="./assets/css/tokens.css">
+  <link rel="stylesheet" href="./assets/css/menu.css">
+</head>
+<body>
+  <!-- Clean Boot Splash (hidden instantly on cache load or once cold load completes) -->
+  <div class="menu-boot-splash" id="menuBootSplash" aria-live="polite">
+    <div class="boot-spinner"></div>
+    <div class="boot-label">جاري تجهيز المنيو...</div>
+  </div>
+
+  <!-- Top Status & Language Bar -->
+  <div class="top-bar">
+    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <span class="status-pill" id="storeStatusPill">مفتوح الآن 🟢</span>
+      <span class="meta-chip top-hours-chip" id="heroHoursChip">🕒 ...</span>
+      <span class="badge-pill confirmed" id="activeTableBadge" style="display:none;"></span>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button type="button" class="lang-btn top-myorders-btn" id="topMyOrdersBtn" style="display:none;">
+        <span>🧾</span>
+        <span data-label-myorders>متابعة طلباتي</span>
+        <span class="mini-badge" id="topMyOrdersCount" style="display:none;">0</span>
+      </button>
+      <button type="button" class="lang-btn" id="langToggleBtn">EN</button>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- Offline Browse Mode Banner -->
+    <div class="addon-mode-banner" id="offlineModeBanner" style="display:none; border-color:var(--warning); background:var(--warning-soft); color:var(--text-primary);">
+      <span>📡 وضع التصفح بدون إنترنت — يمكنك تصفح المنيو والأسعار فقط، وإرسال الطلب يتطلب اتصالاً.</span>
+    </div>
+
+    <!-- Place Identity Hero -->
+    <header class="hero-card">
+      <div class="hero-row">
+        <div class="hero-logo-wrap" id="heroLogoWrap">
+          <img id="heroLogoBlurBg" class="hero-logo-blur-bg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" aria-hidden="true">
+          <img id="heroLogo" class="hero-logo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">
+        </div>
+        <div class="hero-identity">
+          <h1 class="hero-title" id="heroTitle">جاري التحميل...</h1>
+          <p class="hero-tagline" id="heroTagline"></p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Lucky Welcome Discount Banner (#31) -->
+    <div class="lucky-banner-bar" id="luckyBannerBar" style="display:none;">
+      <span id="luckyBannerText">🎁 لديك خصم ترحيبي نشط!</span>
+      <button type="button" class="btn btn-sm btn-warn" id="luckyBannerApplyBtn">🎁 تطبيق الخصم</button>
+    </div>
+
+    <!-- Sticky Search Bar (always visible while scrolling) -->
+    <div class="search-sticky" id="searchStickyWrap">
+      <div class="search-row">
+        <input type="search" id="searchInput" class="search-input" placeholder="ابحث عن وجبة أو صنف...">
+      </div>
+    </div>
+
+    <!-- Quick Filters & Categories (Wrapped grid OR Dropdown) -->
+    <section class="controls-wrap">
+      <div class="chips-row" id="quickFiltersRow"></div>
+      <div id="categoriesContainer">
+        <div class="chips-row" id="categoriesRow"></div>
+      </div>
+    </section>
+
+    <!-- Active Order Add-on Mode Banner (#10) -->
+    <div class="addon-mode-banner" id="addonModeBanner" style="display:none;">
+      <span id="addonModeBannerText">➕ جاري إضافة أصناف على فاتورة</span>
+      <button type="button" class="btn btn-sm btn-danger" id="cancelAddonBannerBtn">إلغاء</button>
+    </div>
+
+    <!-- Dynamic Menu Catalog -->
+    <div class="catalog-tools-bar" id="catalogToolsBar" style="display:none;">
+      <select id="catalogSortSelect" class="field-input" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.82rem;">
+        <option value="default">الترتيب الافتراضي</option>
+        <option value="price_asc">السعر: من الأقل للأعلى</option>
+        <option value="price_desc">السعر: من الأعلى للأقل</option>
+      </select>
+      <button type="button" class="chip-btn" id="catalogInStockOnlyBtn">✅ المتوفر فقط</button>
+    </div>
+    <section id="catalogHost"></section>
+
+    <!-- Place Contact & Social Card (above Developer Footer) -->
+    <section class="place-contact-card" id="placeContactCard" style="display:none;"></section>
+  </main>
+
+  <!-- Quick Scroll-to-Top & Categories Jump Floating Buttons -->
+  <div class="quick-nav-fabs" id="quickNavFabs" style="display:none;">
+    <button type="button" class="quick-fab" id="scrollTopFab" title="أعلى الصفحة" aria-label="Scroll to top">↑</button>
+    <button type="button" class="quick-fab cat-fab" id="quickCatsFab" title="تصفح الأقسام" aria-label="Browse categories">📂</button>
+  </div>
+
+    <!-- Footer -->
+  <footer class="site-footer">
+    <button type="button" class="footer-dev-trigger" id="openDevAboutBtn" title="عن النظام والمطور">
+      <span id="footerCopyright" style="font-weight:700;"></span>
+      <span class="dev-info-badge" id="footerDevInfoBadge">ℹ️</span>
+    </button>
+    <div id="footerCredits" style="color:var(--text-muted); font-size:0.82rem; margin-top:4px;"></div>
+    <div class="footer-actions">
+      <button type="button" class="btn btn-warn" id="openPlaceHubBtn">
+        <span>⚙️</span>
+        <span id="placeHubEntryLabel">إدارة المكان</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Floating Bottom Dock (Cart + Configurable My Orders Button) -->
+  <div class="floating-dock" id="floatingDock">
+    <button type="button" class="cart-bar" id="floatingCartBar">
+      <span class="cart-bar-badge" id="cartBarCount">0</span>
+      <span id="cartBarLabel">عرض السلة</span>
+      <span id="cartBarTotal">0.00 ج.م</span>
+    </button>
+    <button type="button" class="dock-orders-btn" id="dockMyOrdersBtn">
+      <span>🧾</span>
+      <span data-label-myorders>متابعة طلباتي</span>
+      <span class="cart-bar-badge" id="dockMyOrdersCount" style="display:none;">0</span>
+    </button>
+  </div>
+
+  <!-- Item Picker Modal (Unit / Sizes / Weight) -->
+  <div class="backdrop" id="itemPickerBackdrop">
+    <div class="dialog">
+      <div class="dialog-head">
+        <h3 class="dialog-title" id="pickerTitle" data-i18n="itemDetails">تفاصيل الصنف</h3>
+        <button type="button" class="close-x" id="pickerCloseBtn">✕</button>
+      </div>
+      <div class="dialog-body" id="pickerBody"></div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-primary" id="pickerAddBtn">
+          <span data-i18n="addToCart">أضف إلى السلة</span>
+          <strong id="pickerTotalPrice">0.00 ج.م</strong>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer Cart Drawer (NO print button — printing is cashier-only) -->
+  <div class="backdrop" id="cartBackdrop">
+    <div class="dialog">
+      <div class="dialog-head">
+        <h3 class="dialog-title" data-i18n="cartTitle">🛒 سلة طلباتك</h3>
+        <button type="button" class="close-x" id="cartCloseBtn">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="addon-mode-banner" id="cartAddonNotice" style="display:none; margin:0 0 10px;">
+          <span id="cartAddonNoticeText"></span>
+          <button type="button" class="btn btn-sm btn-danger" id="cancelAddonModeBtn">إلغاء</button>
+        </div>
+        <div id="cartLinesHost"></div>
+
+        <label class="field-label" data-i18n="orderType" id="cartOrderTypeLabel">نوع الطلب:</label>
+        <div class="option-grid" id="cartOrderTypeGrid">
+          <button type="button" class="option-card active" data-otype="delivery" data-i18n="delivery">🛵 دليفري</button>
+          <button type="button" class="option-card" data-otype="pickup" data-i18n="pickup">🛍️ تيك أواي</button>
+          <button type="button" class="option-card" data-otype="dinein" data-i18n="dinein">🍽️ صالة</button>
+        </div>
+
+        <div id="cartCustDetailsWrap" class="form-grid" style="margin-top:6px;">
+          <div>
+            <label class="field-label" for="cartCustName" data-i18n="customerName">اسم العميل:</label>
+            <input type="text" id="cartCustName" class="field-input" data-i18n-placeholder="customerNamePh" placeholder="الاسم">
+          </div>
+          <div>
+            <label class="field-label" for="cartCustPhone" data-i18n="customerPhone">رقم الهاتف:</label>
+            <input type="tel" id="cartCustPhone" class="field-input" placeholder="010...">
+          </div>
+        </div>
+
+        <div id="cartDeliveryFields">
+          <div id="cartZoneBlock" style="display:none;">
+            <label class="field-label" for="cartZoneSelect" data-i18n="deliveryZone">منطقة التوصيل:</label>
+            <select id="cartZoneSelect" class="field-input"></select>
+          </div>
+          <label class="field-label" for="cartAddress" data-i18n="addressLabel">العنوان التفصيلي:</label>
+          <input type="text" id="cartAddress" class="field-input" data-i18n-placeholder="addressPh" placeholder="الشارع، رقم العمارة، الدور...">
+        </div>
+
+        <div id="cartPickupFields" style="display:none;">
+          <label class="field-label" for="cartPickupTime" data-i18n="pickupTime">ميعاد الاستلام:</label>
+          <select id="cartPickupTime" class="field-input">
+            <option value="خلال 15-20 دقيقة" data-i18n="pickup15">خلال 15-20 دقيقة</option>
+            <option value="خلال 20-30 دقيقة" data-i18n="pickup20" selected>خلال 20-30 دقيقة</option>
+            <option value="خلال 30-45 دقيقة" data-i18n="pickup30">خلال 30-45 دقيقة</option>
+            <option value="خلال ساعة" data-i18n="pickup60">خلال ساعة</option>
+          </select>
+        </div>
+
+        <div id="cartTableBlock" style="display:none;">
+          <label class="field-label" for="cartTableInput" data-i18n="tableNo">رقم الطاولة:</label>
+          <input type="text" id="cartTableInput" class="field-input" data-i18n-placeholder="tablePh" placeholder="مثال: 5">
+        </div>
+
+        <div id="cartPaymentBlock">
+          <label class="field-label" data-i18n="paymentMethod">طريقة الدفع:</label>
+          <div class="option-grid">
+            <button type="button" class="option-card active" data-pay="نقداً عند الاستلام" data-i18n="payCash">💵 نقداً</button>
+            <button type="button" class="option-card" data-pay="انستا باي (InstaPay)" data-i18n="payInstapay">⚡ انستا باي</button>
+            <button type="button" class="option-card" data-pay="فودافون كاش" data-i18n="payVodafone">📱 فودافون كاش</button>
+          </div>
+        </div>
+
+        <label class="field-label" for="cartInvoiceNote" data-i18n="invoiceNote">ملاحظة على الفاتورة (اختياري):</label>
+        <input type="text" id="cartInvoiceNote" class="field-input" data-i18n-placeholder="invoiceNotePh" placeholder="أي ملاحظات إضافية...">
+
+        <!-- Promo Coupon Box -->
+        <div id="cartCouponBox" style="margin-top:10px; padding:10px; border:1px dashed var(--border-strong); border-radius:var(--radius-md);">
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="cartCouponInput" class="field-input" data-i18n-placeholder="couponPh" placeholder="كود الخصم (مثال: OFFER-XXXX)" dir="ltr">
+            <button type="button" class="btn btn-primary" id="cartApplyCouponBtn" data-i18n="applyBtn">تطبيق</button>
+          </div>
+          <small id="cartCouponFeedback" style="display:block; margin-top:4px; font-weight:700;"></small>
+        </div>
+      </div>
+
+      <div class="dialog-foot">
+        <div class="summary-line"><span data-i18n="subtotal">المجموع الفرعي:</span><strong id="cartSubtotalVal">0.00 ج.م</strong></div>
+        <div class="summary-line" id="cartDeliveryRow" style="display:none;"><span data-i18n="deliveryFee">التوصيل:</span><strong id="cartDeliveryVal">0.00 ج.م</strong></div>
+        <div class="summary-line" id="cartDiscountRow" style="display:none; color:var(--success);"><span data-i18n="couponDiscount">خصم الكوبون:</span><strong id="cartDiscountVal">0.00 ج.م</strong></div>
+        <div class="summary-line" id="cartServiceRow" style="display:none;"><span id="cartServiceLabel" data-i18n="serviceFeeLabel">الخدمة:</span><strong id="cartServiceVal">0.00 ج.م</strong></div>
+        <div class="summary-line" id="cartTaxRow" style="display:none;"><span id="cartTaxLabel" data-i18n="taxFeeLabel">الضريبة:</span><strong id="cartTaxVal">0.00 ج.م</strong></div>
+        <div class="summary-line" id="cartRoundingRow" style="display:none;"><span data-i18n="roundingLabel">تقريب الفاتورة:</span><strong id="cartRoundingVal">0.00 ج.م</strong></div>
+        <div class="summary-total"><span data-i18n="grandTotal">الإجمالي:</span><span id="cartGrandTotalVal">0.00 ج.م</span></div>
+        <div id="cartOfflineNotice" style="display:none; padding:10px 12px; border-radius:var(--radius-md); background:rgba(245,158,11,0.14); border:1px solid var(--warning); color:var(--warning); font-size:0.84rem; font-weight:800; margin-bottom:8px;">📡 لا يوجد اتصال بالإنترنت — المنيو للتصفح والأسعار فقط، أعد الاتصال لإرسال الطلب أو اطلب عبر الويتر.</div>
+        <button type="button" class="btn btn-success" id="cartSubmitBtn" data-i18n="sendWhatsApp">📲 إرسال الطلب عبر واتساب وحفظه</button>
+        <button type="button" class="btn btn-primary" id="cartSaveOnlyBtn" style="display:none;" data-i18n="saveOrderOnly">💾 حفظ الطلب فقط (بدون واتساب)</button>
+        <button type="button" class="btn btn-warn" id="cartCaptainSummaryBtn" style="display:none;" data-i18n="captainSummary">📋 ملخص الطلب للكابتن / الويتر</button>
+        <button type="button" class="btn btn-danger" id="cartClearBtn" data-i18n="clearCart">🗑️ إفراغ السلة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Orders Modal (default: pending) -->
+  <div class="backdrop" id="myOrdersBackdrop">
+    <div class="dialog">
+      <div class="dialog-head">
+        <h3 class="dialog-title" data-i18n="myOrdersTitle">🧾 طلباتي ومتابعة الحالة</h3>
+        <button type="button" class="close-x" id="myOrdersCloseBtn">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="chips-row" style="margin-bottom:10px;">
+          <button type="button" class="chip-btn active" data-myostatus="pending" data-i18n="statusPending">قيد الانتظار</button>
+          <button type="button" class="chip-btn" data-myostatus="confirmed" data-i18n="statusConfirmed">مؤكد</button>
+          <button type="button" class="chip-btn" data-myostatus="delivered" data-i18n="statusDelivered">مسلّم</button>
+          <button type="button" class="chip-btn" data-myostatus="rejected" data-i18n="statusRejected">مرفوض</button>
+          <button type="button" class="chip-btn" data-myostatus="all" data-i18n="all">الكل</button>
+        </div>
+        <div id="myOrdersListHost"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Expandable Place Management Hub («إدارة [اسم المكان]») -->
+  <div class="backdrop" id="placeHubBackdrop">
+    <div class="dialog wide">
+      <div class="dialog-head">
+        <div>
+          <h3 class="dialog-title" id="placeHubTitle">إدارة المكان</h3>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;" id="hubHeaderBadges">
+            <button type="button" class="badge-pill pending" id="hubAudioPermBadge" style="cursor:pointer;">🔇 إذن الصوت متوقف — اضغط للتفعيل</button>
+            <button type="button" class="badge-pill" id="hubTestSoundBtn" style="cursor:pointer;">🔊 اختبار الصوت</button>
+            <span class="badge-pill confirmed" id="hubSpecialBadge" style="display:none;">👑 صلاحيات خاصة نشطة</span>
+            <button type="button" class="badge-pill rejected" id="hubLockSessionBtn" style="display:none; cursor:pointer;">🔒 قفل الجلسة</button>
+          </div>
+        </div>
+        <button type="button" class="close-x" id="placeHubCloseBtn">✕</button>
+      </div>
+
+      <!-- Full-Screen Entry Lock Gate (shown BEFORE tabs or content when lockPlaceHubEntry is ON) -->
+      <form id="hubEntryGate" style="display:none; flex-direction:column; gap:10px; max-width:420px; width:100%; margin:28px auto; padding:0 18px 24px;">
+        <p id="hubEntryPrompt" style="margin:0; color:var(--text-secondary); font-size:0.92rem; text-align:center;">أدخل كلمة مرور إدارة المكان للمتابعة:</p>
+        <div id="hubAuthModeBadge" style="text-align:center; font-size:0.74rem; color:var(--accent); font-weight:700;"></div>
+        <div id="hubEntryEmailWrap" style="display:none;">
+          <input type="email" id="hubEntryEmailInput" class="field-input" dir="ltr" placeholder="البريد الإلكتروني (اختياري لوضع Email/Password)">
+        </div>
+        <input type="password" id="hubEntryInput" class="field-input" placeholder="كلمة المرور أو PIN..." required>
+        <div id="hubEntryErr" style="color:var(--danger); font-size:0.82rem; font-weight:700; text-align:center;"></div>
+        <button type="submit" class="btn btn-primary">🔓 دخول</button>
+      </form>
+
+      <div class="tabs-bar" id="placeHubTabsBar"></div>
+
+      <div class="dialog-body" id="placeHubBody">
+        <!-- Scoped RBAC Password Gate -->
+        <form id="hubPassGate" style="display:none; flex-direction:column; gap:10px; max-width:420px; margin:16px auto;">
+          <p id="hubPassPrompt" style="margin:0; color:var(--text-secondary); font-size:0.9rem;">أدخل كلمة المرور:</p>
+          <input type="password" id="hubPassInput" class="field-input" placeholder="كلمة المرور..." required>
+          <div id="hubPassErr" style="color:var(--danger); font-size:0.82rem; font-weight:700;"></div>
+          <button type="submit" class="btn btn-primary">🔓 فتح التبويب</button>
+        </form>
+
+        <!-- Tab 1: Orders (open to cashier by default) -->
+        <div id="hubPaneOrders" style="display:block;">
+          <div class="form-grid" style="margin-bottom:8px;">
+            <input type="search" id="hubOrderSearch" class="field-input" placeholder="بحث بالاسم، الهاتف، الفاتورة، أو الصنف...">
+            <select id="hubOrderTypeFilter" class="field-input">
+              <option value="all">كل الأنواع</option>
+              <option value="delivery">دليفري</option>
+              <option value="pickup">تيك أواي</option>
+              <option value="dinein">صالة</option>
+            </select>
+          </div>
+          <div class="chips-row" style="margin-bottom:10px;">
+            <button type="button" class="chip-btn active" data-hubost="pending">طلبات جديدة</button>
+            <button type="button" class="chip-btn" data-hubost="confirmed">تم الاستلام</button>
+            <button type="button" class="chip-btn" data-hubost="ready">جاهز</button>
+            <button type="button" class="chip-btn" data-hubost="delivered">تم التسليم</button>
+            <button type="button" class="chip-btn" data-hubost="rejected">مرفوض</button>
+            <button type="button" class="chip-btn" data-hubost="all">الكل</button>
+          </div>
+          <div id="hubOrdersKpiBar" style="display:none; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:10px;"></div>
+          <div id="hubOrdersList"></div>
+        </div>
+
+        <!-- Tab 2: Coupons & Item Offers (RBAC protected) -->
+        <div id="hubPaneCoupons" style="display:none;">
+          <div class="subtabs-bar">
+            <button type="button" class="subtab-btn active" id="hubSubCouponsBtn">🎟️ كوبونات الخصم</button>
+            <button type="button" class="subtab-btn" id="hubSubOffersBtn">🏷️ عروض أصناف</button>
+            <button type="button" class="subtab-btn" id="hubSubBundlesBtn">🎁 عروض باكدجات</button>
+          </div>
+
+          <div id="hubCouponsSubpane">
+            <div class="order-card">
+              <div class="form-grid">
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="hubCouponCodeInput" class="field-input" placeholder="كود الكوبون" dir="ltr">
+                  <button type="button" class="btn btn-sm" id="hubGenCouponBtn">🎲</button>
+                </div>
+                <select id="hubCouponFormat" class="field-input">
+                  <option value="text">هيئة: نص مكتوب</option>
+                  <option value="qr">هيئة: QR Code</option>
+                  <option value="barcode">هيئة: باركود</option>
+                </select>
+                <select id="hubCouponType" class="field-input">
+                  <option value="percent">نسبة %</option>
+                  <option value="fixed">مبلغ ثابت</option>
+                  <option value="free_delivery">توصيل مجاني</option>
+                </select>
+                <input type="number" id="hubCouponValue" class="field-input" placeholder="القيمة" min="0" step="0.5">
+                <input type="number" id="hubCouponMin" class="field-input" placeholder="حد أدنى للطلب" min="0">
+                <input type="date" id="hubCouponExpiry" class="field-input">
+                <input type="number" id="hubCouponMaxUses" class="field-input" placeholder="أقصى عدد استخدام كلي (0 = بلا حد)" min="0" step="1">
+                <input type="number" id="hubCouponMaxPerCustomer" class="field-input" placeholder="حد العميل الواحد (1 = مرة لكل عميل)" min="0" step="1" value="1">
+                <select id="hubCouponOrderTypes" class="field-input">
+                  <option value="all">كل أنواع الطلبات</option>
+                  <option value="delivery">دليفري فقط</option>
+                  <option value="pickup">تيك أواي فقط</option>
+                  <option value="dinein">صالة فقط</option>
+                </select>
+                <input type="time" id="hubCouponStartHour" class="field-input" title="بداية وقت التشغيل">
+                <input type="time" id="hubCouponEndHour" class="field-input" title="نهاية وقت التشغيل">
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; font-size:0.78rem;">
+                <span style="font-weight:700;">أيام التشغيل (فارغ = كل الأيام):</span>
+                <label><input type="checkbox" class="hub-cpn-day" value="0"> أحد</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="1"> إثنين</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="2"> ثلاثاء</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="3"> أربعاء</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="4"> خميس</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="5"> جمعة</label>
+                <label><input type="checkbox" class="hub-cpn-day" value="6"> سبت</label>
+              </div>
+              <label style="display:flex; gap:6px; align-items:center; margin-top:6px; font-size:0.8rem; font-weight:700;">
+                <input type="checkbox" id="hubCouponNoStack"> منع جمع الكوبون مع أصناف عليها خصم بالفعل
+              </label>
+              <button type="button" class="btn btn-success" id="hubAddCouponBtn" style="margin-top:8px; width:100%;">+ إنشاء كوبون جديد</button>
+            </div>
+            <div class="form-grid" style="margin-bottom:8px;">
+              <select id="hubCouponStatusFilter" class="field-input">
+                <option value="all">كل الحالات</option>
+                <option value="active">شغالة فقط</option>
+                <option value="expired">منتهية / موقوفة</option>
+              </select>
+              <select id="hubCouponTypeFilter" class="field-input">
+                <option value="all">كل الأنواع</option>
+                <option value="percent">نسبة %</option>
+                <option value="fixed">مبلغ ثابت</option>
+                <option value="free_delivery">توصيل مجاني</option>
+              </select>
+            </div>
+            <div id="hubCouponsList"></div>
+          </div>
+
+          <div id="hubItemOffersSubpane" style="display:none;">
+            <div class="order-card">
+              <div style="margin-bottom:8px;">
+                <label class="field-label" for="offerNameInput">اسم العرض (اختياري):</label>
+                <input type="text" id="offerNameInput" class="field-input" placeholder="مثال: خصم المشويات الأسبوعي">
+              </div>
+              <div class="form-grid">
+                <div>
+                  <label class="field-label" for="offerScopeSelect">نطاق العرض:</label>
+                  <select id="offerScopeSelect" class="field-input">
+                    <option value="item">أصناف محددة (اختيار متعدد)</option>
+                    <option value="category">قسم كامل</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="offerDiscountType">نوع الخصم:</label>
+                  <select id="offerDiscountType" class="field-input">
+                    <option value="percent">نسبة مئوية %</option>
+                    <option value="fixed">مبلغ ثابت (خصم)</option>
+                    <option value="direct_price">سعر عرض مباشر</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="offerDiscountValue">القيمة:</label>
+                  <input type="number" id="offerDiscountValue" class="field-input" min="0" step="0.5" placeholder="مثال: 15">
+                </div>
+              </div>
+              <div id="offerItemBox" style="margin-top:8px;">
+                <input type="search" id="offerItemSearch" class="field-input" placeholder="ابحث عن صنف بالاسم أو الباركود..." style="margin-bottom:6px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                  <span id="offerSelectedCount" style="font-size:0.78rem; font-weight:800; color:var(--accent);">0 صنف محدد</span>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" class="btn btn-sm" id="offerSelectAllBtn">تحديد الظاهر</button>
+                    <button type="button" class="btn btn-sm" id="offerClearSelBtn">إلغاء التحديد</button>
+                  </div>
+                </div>
+                <div id="offerItemsChecklist" class="multi-check-list"></div>
+              </div>
+              <div id="offerCatBox" style="display:none; margin-top:8px;">
+                <label class="field-label" for="offerCatSelect">اختر القسم:</label>
+                <select id="offerCatSelect" class="field-input"></select>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+                <button type="button" class="btn btn-success" id="applyItemOfferBtn" style="flex:1;">✅ تطبيق العرض</button>
+                <button type="button" class="btn btn-danger" id="removeItemOfferBtn">↺ إزالة العرض</button>
+              </div>
+              <div id="offerRoundingBadge" style="font-size:0.78rem; font-weight:700; color:var(--accent); margin-top:6px;"></div>
+            </div>
+          </div>
+
+          <div id="hubBundlesSubpane" style="display:none;">
+            <div class="order-card">
+              <div class="form-grid">
+                <div>
+                  <label class="field-label" for="bundleNameInput">اسم الباكدج / العرض (عربي):</label>
+                  <input type="text" id="bundleNameInput" class="field-input" placeholder="مثال: عرض الصحاب العائلي">
+                </div>
+                <div>
+                  <label class="field-label" for="bundleNameEnInput">اسم العرض بالإنجليزية (اختياري):</label>
+                  <input type="text" id="bundleNameEnInput" class="field-input" dir="ltr" placeholder="Family Friends Bundle">
+                </div>
+              </div>
+              <div style="margin-top:8px;">
+                <label class="field-label">اختر الأصناف المشمولة في الباكدج:</label>
+                <input type="search" id="bundleItemSearch" class="field-input" placeholder="ابحث عن صنف لإضافته للباكدج..." style="margin-bottom:6px;">
+                <div id="bundleItemsChecklist" class="multi-check-list"></div>
+              </div>
+              <div class="form-grid" style="margin-top:8px; align-items:end;">
+                <div>
+                  <div id="bundleOrigSumHint" style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">إجمالي الأصناف المختارة: 0</div>
+                  <label class="field-label" for="bundlePriceInput">سعر الباكدج بعد العرض:</label>
+                  <input type="number" id="bundlePriceInput" class="field-input" min="1" step="0.5" placeholder="مثال: 299">
+                </div>
+                <div>
+                  <button type="button" class="btn btn-success" id="createBundleBtn" style="width:100%;">🎁 إنشاء ونشر عرض الباكدج</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Unified Chronological Active Offers Registry (Discount Offers + Bundles) -->
+          <div id="unifiedActiveOffersSection" style="display:none; margin-top:12px;">
+            <div class="field-label">📋 العروض النشطة (مرتبة حسب التفعيل — اضغط على أي عرض لعرض التفاصيل وتعديله):</div>
+            <div id="activeOffersListHost"></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Future Tools (RBAC protected — includes Lucky Welcome Discount Campaign) -->
+        <div id="hubPaneTools" style="display:none;">
+          <div class="form-grid" id="hubToolsStats" style="margin-bottom:10px;"></div>
+          <div class="order-card" id="hubLuckyToolCard" style="margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <strong id="hubLuckyCardTitle" style="font-size:0.98rem;">🎁 خصم الحظ الترحيبي</strong>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-warn" id="hubResetLuckyBtn">🔄 بدء حملة جديدة</button>
+                <button type="button" class="btn btn-sm btn-success" id="hubSaveLuckyBtn">💾 حفظ الحملة</button>
+              </div>
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.86rem; font-weight:700; margin-bottom:8px; cursor:pointer;">
+              <input type="checkbox" id="hubLuckyEnabled"> تفعيل الحملة للعملاء عند فتح المنيو (مقفل ضد التحديث)
+            </label>
+            <div class="form-grid">
+              <div><label class="field-label" for="hubLuckyTitle">عنوان رسالة الترحيب:</label><input type="text" id="hubLuckyTitle" class="field-input"></div>
+              <div><label class="field-label" for="hubLuckyMinOrder">الحد الأدنى للطلب:</label><input type="number" id="hubLuckyMinOrder" class="field-input" min="0" value="100"></div>
+              <div><label class="field-label" for="hubLuckyMinPct">أدنى نسبة خصم (%):</label><input type="number" id="hubLuckyMinPct" class="field-input" min="1" max="90" value="5"></div>
+              <div><label class="field-label" for="hubLuckyMaxPct">أقصى نسبة خصم (%):</label><input type="number" id="hubLuckyMaxPct" class="field-input" min="1" max="90" value="20"></div>
+              <div><label class="field-label" for="hubLuckyDurationMins">مدة الصلاحية (دقائق):</label><input type="number" id="hubLuckyDurationMins" class="field-input" min="5" value="60"></div>
+              <div><label class="field-label" for="hubLuckyMaxClaims">الحد الأقصى للعملاء (0 مفتوح):</label><input type="number" id="hubLuckyMaxClaims" class="field-input" min="0" value="50"></div>
+            </div>
+            <small id="hubLuckyStatsLine" style="display:block; margin-top:8px; font-size:0.78rem; color:var(--text-muted);"></small>
+          </div>
+          <div class="order-card" style="text-align:center;">
+            <p style="margin:0; color:var(--text-secondary); font-size:0.86rem;">مساحة جاهزة لإضافة أي أدوات أو تبويبات مستقبلية عبر <code>registerPlaceHubTab()</code>.</p>
+          </div>
+        </div>
+
+        <!-- Tab 4: Delivery Zones Management (RBAC protected, shown when enabled in Delivery settings) -->
+        <div id="hubPaneZones" style="display:none;">
+          <div class="order-card">
+            <div class="form-grid" style="align-items:end;">
+              <div>
+                <label class="field-label" for="hubZoneNameInput">اسم منطقة التوصيل:</label>
+                <input type="text" id="hubZoneNameInput" class="field-input" placeholder="مثال: وسط البلد">
+              </div>
+              <div>
+                <label class="field-label" for="hubZoneFeeInput">سعر التوصيل:</label>
+                <input type="number" id="hubZoneFeeInput" class="field-input" min="0" step="1" placeholder="25">
+              </div>
+            </div>
+            <button type="button" class="btn btn-success" id="hubAddZoneBtn" style="margin-top:8px; width:100%;">+ إضافة منطقة توصيل</button>
+          </div>
+          <div id="hubZonesListHost"></div>
+        </div>
+
+        <!-- Tab 6: Inventory & Back-in-Stock Waitlist -->
+        <div id="hubPaneInventory" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong style="font-size:0.95rem;">📦 الجرد السريع وقائمة انتظار توفر الأصناف</strong>
+            <button type="button" class="btn btn-sm" id="hubRefreshStockBtn">🔄 تحديث</button>
+          </div>
+          <div class="form-grid" style="margin-bottom:10px;">
+            <input type="text" id="hubStockSearch" class="field-input" placeholder="ابحث بالاسم أو الباركود...">
+            <select id="hubStockFilter" class="field-input">
+              <option value="all">كل الأصناف</option>
+              <option value="out">نفدت الكمية فقط (0)</option>
+              <option value="low">قاربت على النفاد (≤ 5)</option>
+              <option value="waitlist">عليها عملاء ينتظرون 🔔</option>
+            </select>
+          </div>
+          <div id="hubStockListHost" style="margin-bottom:12px;"></div>
+          <div class="order-card">
+            <strong style="display:block; margin-bottom:8px;">🔔 عملاء ينتظرون توفر الأصناف</strong>
+            <div id="hubWaitlistHost"></div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Protected Operational Stats & Analytics -->
+        <div id="hubPaneStats" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong style="font-size:0.95rem;">📊 إحصاءات ومؤشرات الأداء اليومية</strong>
+            <button type="button" class="btn btn-sm" id="hubRefreshStatsBtn">🔄 تحديث</button>
+          </div>
+          <div id="hubStatsSummaryHost" class="form-grid" style="margin-bottom:10px;"></div>
+          <div class="order-card" style="margin-bottom:8px;">
+            <strong style="font-size:0.86rem; display:block; margin-bottom:6px;">📦 توزيع طلبات اليوم حسب النوع</strong>
+            <div id="hubStatsTypesHost" class="form-grid"></div>
+          </div>
+          <div class="order-card">
+            <strong style="font-size:0.86rem; display:block; margin-bottom:6px;">🔥 أكثر الأصناف مبيعاً اليوم</strong>
+            <div id="hubStatsTopItemsHost"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Page Captain / Waiter Order Summary Modal -->
+  <div class="backdrop" id="captainModalBackdrop">
+    <div class="dialog wide">
+      <div class="dialog-head">
+        <h3 class="dialog-title" id="captainModalTitle" data-i18n="captainModalTitle">📋 ملخص الطلب للكابتن / الويتر</h3>
+        <button type="button" class="close-x" id="captainModalCloseBtn">✕</button>
+      </div>
+      <div class="dialog-body" id="captainModalBody"></div>
+      <div class="dialog-foot" style="flex-direction:row; justify-content:flex-end;">
+        <button type="button" class="btn btn-primary" id="captainPrintBtn" data-i18n="printBtn">🖨️ طباعة</button>
+        <button type="button" class="btn" id="captainCloseFootBtn" data-i18n="closeBtn">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Categories Jump Modal -->
+  <div class="backdrop" id="quickCatsBackdrop">
+    <div class="dialog">
+      <div class="dialog-head">
+        <h3 class="dialog-title">📂 تصفح أقسام المنيو</h3>
+        <button type="button" class="close-x" id="quickCatsCloseBtn">✕</button>
+      </div>
+      <div class="dialog-body" id="quickCatsGridHost"></div>
+    </div>
+  </div>
+
+  <!-- Back-in-Stock WhatsApp Waitlist Modal -->
+  <div class="backdrop" id="waitlistModalBackdrop">
+    <div class="dialog" style="max-width:420px;">
+      <div class="dialog-head">
+        <h3 class="dialog-title" id="waitlistModalTitle">🔔 نبّهني عند توفر الصنف</h3>
+        <button type="button" class="close-x" id="waitlistCloseBtn">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div id="waitlistItemSummary" style="padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); margin-bottom:10px; font-weight:700;"></div>
+        <p style="font-size:0.84rem; color:var(--text-secondary); margin:0 0 10px;">هذا الصنف غير متوفر حالياً. اترك اسمك ورقم واتساب وستصلك رسالة عند توفره من جديد.</p>
+        <label class="field-label" for="waitlistCustName">الاسم:</label>
+        <input type="text" id="waitlistCustName" class="field-input" placeholder="مثال: أحمد محمد" style="margin-bottom:8px;">
+        <label class="field-label" for="waitlistCustPhone">رقم الواتساب:</label>
+        <input type="tel" id="waitlistCustPhone" class="field-input" dir="ltr" placeholder="010xxxxxxxx">
+        <div id="waitlistFeedback" style="font-size:0.82rem; margin-top:8px; min-height:18px;"></div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-primary" id="waitlistSubmitBtn" style="width:100%;">🔔 أبلغني عند التوفر عبر واتساب</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Image Lightbox Zoom -->
+  <div class="backdrop" id="imgLightboxBackdrop" style="z-index:10050; background:rgba(2,6,23,.92);">
+    <button type="button" class="close-x" id="imgLightboxCloseBtn" aria-label="Close" style="position:fixed; top:14px; inset-inline-end:14px; z-index:10060; background:rgba(255,255,255,.15); color:#fff;">✕</button>
+    <button type="button" class="lightbox-nav-btn prev" id="imgLightboxPrevBtn" aria-label="Previous" style="display:none;">‹</button>
+    <div style="max-width:94vw; max-height:90vh; display:flex; flex-direction:column; align-items:center; gap:10px;">
+      <img id="imgLightboxImg" src="" alt="" style="max-width:92vw; max-height:80vh; object-fit:contain; border-radius:12px;">
+      <div style="display:flex; align-items:center; gap:10px; color:#f8fafc;">
+        <div id="imgLightboxCaption" style="font-weight:700; font-size:0.95rem; text-align:center;"></div>
+        <span id="imgLightboxCounter" style="font-size:0.8rem; opacity:0.8; display:none;"></span>
+      </div>
+    </div>
+    <button type="button" class="lightbox-nav-btn next" id="imgLightboxNextBtn" aria-label="Next" style="display:none;">›</button>
+  </div>
+
+  <!-- Developer / System About Modal -->
+  <div class="backdrop" id="devAboutBackdrop">
+    <div class="dialog">
+      <div class="dialog-head">
+        <h3 class="dialog-title" data-i18n="devAboutTitle">عن النظام والمطور</h3>
+        <button type="button" class="close-x" id="devAboutCloseBtn">✕</button>
+      </div>
+      <div class="dialog-body" id="devAboutBody"></div>
+    </div>
+  </div>
+
+  <!-- Order Confirmation Modal (shown when My Orders screen is disabled) -->
+  <div class="backdrop" id="orderConfirmBackdrop">
+    <div class="dialog" style="max-width:420px; text-align:center;">
+      <div class="dialog-head" style="justify-content:center; position:relative;">
+        <h3 class="dialog-title">✅ تم استلام طلبك بنجاح</h3>
+        <button type="button" class="close-x" id="orderConfirmCloseBtn" style="position:absolute; inset-inline-end:12px;">✕</button>
+      </div>
+      <div class="dialog-body" id="orderConfirmBody"></div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-primary" id="orderConfirmOkBtn" style="width:100%;">حسناً</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lucky Welcome Discount Celebration Modal (#31) -->
+  <div class="backdrop" id="luckyModalBackdrop">
+    <div class="dialog" style="max-width:400px; text-align:center;">
+      <div class="dialog-head" style="justify-content:center; position:relative;">
+        <h3 class="dialog-title" id="luckyModalTitle">🎉 مبروك! كسبت خصم ترحيبي</h3>
+        <button type="button" class="close-x" id="luckyCloseBtn" style="position:absolute; inset-inline-end:12px;">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="lucky-percent-badge" id="luckyPercentBadge">15%</div>
+        <div id="luckyModalMeta" style="font-size:0.86rem; color:var(--text-secondary); margin-top:6px;"></div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-warn" id="luckyApplyBtn" style="width:100%;">🎁 تطبيق الخصم على السلة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Alert Banner for New Orders (shown ONLY inside Orders screen) -->
+  <div class="top-alert" id="newOrderTopAlert" role="alert">
+    <div>
+      <div style="font-weight:800;" id="newOrderAlertTitle">طلب جديد!</div>
+      <div style="font-size:0.8rem;" id="newOrderAlertDesc"></div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button type="button" class="btn btn-sm" id="newOrderAlertView">عرض</button>
+      <button type="button" class="btn btn-sm" id="newOrderAlertClose">✕</button>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script type="module" src="./src/ui/menu/bootstrap.js"></script>
+</body>
+</html>

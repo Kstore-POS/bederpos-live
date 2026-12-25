@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="midnight-tech">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BederPOS 2027 — لوحة إدارة المنصة والعملاء (Master)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script>try{var _t=localStorage.getItem("bp27_master_theme");if(_t)document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script>
+  <link rel="stylesheet" href="./assets/css/tokens.css">
+  <link rel="stylesheet" href="./assets/css/admin.css">
+</head>
+<body>
+  <!-- Master Admin Dual-Mode Lock Screen (Supabase Auth Email OR local master_admin password) -->
+  <div class="lock-overlay" id="masterLockOverlay">
+    <div class="lock-card">
+      <h2>👑 لوحة إدارة المنصة (Master)</h2>
+      <p>مخصصة لمالك النظام لإضافة وإدارة جميع العملاء والمشاريع.</p>
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <button type="button" class="btn btn-sm btn-primary" id="masterModeEmailBtn" style="flex:1;">📧 بريد إلكتروني (سحابي)</button>
+        <button type="button" class="btn btn-sm" id="masterModeLocalBtn" style="flex:1;">🔑 كلمة سر محلية</button>
+      </div>
+      <div id="masterLockErr" style="color:var(--danger); font-size:0.82rem; font-weight:700; margin-bottom:8px;"></div>
+      <form id="masterEmailForm" style="display:none;">
+        <label class="field-label" for="masterEmailInput">البريد الإلكتروني لمالك المنصة:</label>
+        <input type="email" id="masterEmailInput" class="input" dir="ltr" placeholder="owner@bederpos.com" required>
+        <label class="field-label" for="masterEmailPassInput" style="margin-top:8px;">كلمة المرور:</label>
+        <input type="password" id="masterEmailPassInput" class="input" placeholder="••••••••" required>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:12px;">🔓 دخول عبر Supabase Auth</button>
+      </form>
+      <form id="masterLoginForm">
+        <label class="field-label" for="masterPassInput">كلمة سر المدير العام:</label>
+        <input type="password" id="masterPassInput" class="input" placeholder="••••••••" required autofocus>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:12px;">🔓 دخول لوحة المنصة</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="admin-shell">
+    <header class="admin-topbar">
+      <div class="topbar-brand">
+        <span style="font-size:1.5rem;">👑</span>
+        <div>
+          <h1>لوحة إدارة المنصة والعملاء — BederPOS 2027</h1>
+          <small id="masterDbMode">💾 IndexedDB</small>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <select id="masterThemeSelect" class="input" style="width:auto; padding:6px 10px;" title="ثيم مستقل للوحة المنصة">
+          <option value="midnight-tech">🌌 Midnight Tech</option>
+          <option value="charcoal-grill">🔥 Charcoal Grill</option>
+          <option value="sakura-light">🌸 Sakura Light</option>
+          <option value="emerald-clean">🌿 Emerald Clean</option>
+          <option value="espresso-cafe">☕ Espresso Cafe</option>
+          <option value="royal-boutique">👑 Royal Boutique</option>
+          <option value="sunset-pop">🌅 Sunset Pop</option>
+          <option value="minimal-nordic">❄️ Minimal Nordic</option>
+        </select>
+        <a href="./tests.html" target="_blank" class="btn">🧪 الاختبارات</a>
+        <button type="button" class="btn" id="masterErrorLogBtn">🩺 سجل الأعطال</button>
+        <button type="button" class="btn btn-danger" id="masterLockBtn">🔒 قفل</button>
+      </div>
+    </header>
+
+    <main class="admin-main" style="max-width:1120px; margin:0 auto; width:100%; padding:18px 16px;">
+      <!-- Automatic Domain Renewal Alert (triggers 60 days before 2029-12-25) -->
+      <div class="card" id="masterDomainRenewalBanner" style="display:none; border:2px solid var(--warning); background:rgba(245,158,11,0.12);"></div>
+
+      <!-- Stage 2 Strict RLS & Auth Status -->
+      <div class="card" id="masterAuthStatusCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 class="card-title" style="margin:0;">🛡️ حالة المصادقة وتفعيل RLS الصارم</h3>
+          <button type="button" class="btn btn-sm" id="masterCopyUidBtn" style="display:none;">📋 نسخ User UID</button>
+        </div>
+        <div id="masterCurrentUid" style="margin-top:8px; font-size:0.82rem; color:var(--text-secondary);">غير مسجّل عبر Supabase Auth حالياً (وضع انتقال/محلي).</div>
+      </div>
+
+      <!-- Platform Owner Security Settings (Moved out of store admin.html) -->
+      <div class="card" id="masterSecurityCard">
+        <h3 class="card-title">🔐 إعدادات أمان مالك المنصة (Master)</h3>
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label" for="masterChangeAuthPwInput">تغيير كلمة مرور حسابي (Supabase Auth):</label>
+            <div style="display:flex; gap:6px;">
+              <input type="password" id="masterChangeAuthPwInput" class="input" placeholder="6 أحرف على الأقل...">
+              <button type="button" class="btn btn-primary" id="masterChangeAuthPwBtn">تحديث</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="masterLocalPwInput">كلمة سر المنصة المحلية (للعمل أوفلاين):</label>
+            <div style="display:flex; gap:6px;">
+              <input type="password" id="masterLocalPwInput" class="input" placeholder="6 أحرف على الأقل...">
+              <button type="button" class="btn" id="masterSaveLocalPwBtn">حفظ محلياً</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Create New Isolated Tenant -->
+      <div class="card">
+        <h3 class="card-title">➕ إضافة عميل / مشروع جديد (معزول بالكامل)</h3>
+        <p style="margin:0 0 10px; font-size:0.8rem; color:var(--text-muted);">كل عميل يُحفظ ببياناته وأصنافه وطلباته وإعداداته وكلمات سره معزولة تماماً، وتعمل جميع المشاريع على نفس الكود البرمجي دون تكرار الملفات.</p>
+        <div class="form-grid-2" style="margin-bottom:10px;">
+          <div>
+            <label class="field-label" for="masterNewNameAr">اسم المكان بالعربية:</label>
+            <input type="text" id="masterNewNameAr" class="input" placeholder="مثال: زنجر كينج">
+          </div>
+          <div>
+            <label class="field-label" for="masterNewSlug">المعرّف الفريد في الرابط (slug):</label>
+            <input type="text" id="masterNewSlug" class="input" dir="ltr" placeholder="مثال: zinger-king">
+          </div>
+          <div>
+            <label class="field-label" for="masterNewDomain">مجال العمل:</label>
+            <select id="masterNewDomain" class="input">
+              <option value="restaurant">مطعم</option>
+              <option value="cafe">كافيه</option>
+              <option value="store">محل تجاري</option>
+              <option value="supermarket">سوبر ماركت</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="masterNewAdminPw">كلمة سر لوحة تحكم العميل:</label>
+            <input type="password" id="masterNewAdminPw" class="input" placeholder="كلمة سر قوية">
+          </div>
+          <div>
+            <label class="field-label" for="masterNewAuthMode">نظام الدخول المسموح للعميل:</label>
+            <select id="masterNewAuthMode" class="input">
+              <option value="email_password">📧 بريد إلكتروني + كلمة مرور (Supabase Auth — موصى به)</option>
+              <option value="quick_pin">🔢 دخول سريع للكاشير (Quick PIN آمن خادمياً)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="masterNewInvResetMode">سياسة تصفير أرقام الفواتير:</label>
+            <div style="display:flex; gap:6px;">
+              <select id="masterNewInvResetMode" class="input" style="flex:1;">
+                <option value="manual">يدوي فقط (001, 002...)</option>
+                <option value="monthly">تلقائي شهري (YYYYMM-001)</option>
+                <option value="yearly">تلقائي سنوي (YYYY-001)</option>
+                <option value="custom_days">فترة مخصصة بالأيام</option>
+              </select>
+              <input type="number" id="masterNewInvResetDays" class="input" min="1" max="365" value="30" style="width:88px;" title="عدد الأيام للفترة المخصصة" placeholder="أيام">
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-success" id="masterCreateBtn">+ إنشاء عميل جديد وتوليد روابطه</button>
+      </div>
+
+      <!-- All Tenants Directory -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h3 class="card-title" style="margin:0;">🏢 قائمة جميع العملاء والمشاريع (<span id="masterTenantsCount">0</span>)</h3>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span id="masterDomainStatusPill" class="pill ok" style="font-size:0.74rem;">🌐 bederpos.com (GoDaddy) • ينتهي 2029-12-25</span>
+            <button type="button" class="btn btn-sm" id="masterRefreshBtn">🔄 تحديث القائمة</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:8px 10px; border:1px dashed var(--border); border-radius:8px; background:var(--bg-input);">
+          <label for="masterProdBaseUrl" style="font-size:0.78rem; font-weight:700; white-space:nowrap;">🌐 رابط الإنتاج للروابط والـ QR:</label>
+          <input type="url" id="masterProdBaseUrl" class="input" dir="ltr" value="https://menu.bederpos.com" placeholder="https://menu.bederpos.com" style="flex:1; min-width:220px;">
+          <button type="button" class="btn btn-sm btn-primary" id="masterSaveProdBaseUrlBtn">💾 حفظ رابط الإنتاج</button>
+        </div>
+        <input type="search" id="masterSearchInput" class="input" placeholder="🔍 ابحث باسم المكان أو slug أو المجال..." style="margin-bottom:10px;">
+        <div id="masterTenantsHost"></div>
+      </div>
+
+      <!-- Tenant Members / Accounts Binding Manager (Zero SQL needed!) -->
+      <div class="card" id="masterMembersCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h3 class="card-title" style="margin:0;">👥 ربط حسابات الملاك والكاشير بالمتاجر (<code>tenant_members</code>)</h3>
+          <button type="button" class="btn btn-sm" id="masterRefreshMembersBtn">🔄 تحديث الحسابات</button>
+        </div>
+        <p style="margin:0 0 10px; font-size:0.78rem; color:var(--text-muted);">أنشئ الإيميل وكلمة المرور من <strong>Supabase → Authentication → Users</strong> (مع تفعيل Auto Confirm)، ثم الصق الـ <strong>User UID</strong> هنا واختر المتجر والدور لعزل صلاحياته تلقائياً عن باقي المتاجر.</p>
+        <div class="form-grid-2" style="margin-bottom:10px;">
+          <div>
+            <label class="field-label" for="memberUserUidInput">البريد الإلكتروني أو User UID من Supabase Auth:</label>
+            <input type="text" id="memberUserUidInput" class="input" dir="ltr" placeholder="owner@example.com أو xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+          </div>
+          <div>
+            <label class="field-label" for="memberPlaceSelect">المتجر المخصّص لهذا الحساب:</label>
+            <select id="memberPlaceSelect" class="input"></select>
+          </div>
+          <div>
+            <label class="field-label" for="memberRoleSelect">الدور / الصلاحية:</label>
+            <select id="memberRoleSelect" class="input">
+              <option value="store_admin">store_admin — مدير المتجر (كامل لصلاحيات متجره فقط)</option>
+              <option value="manager">manager — مشرف (أصناف/كوبونات/مناطق/طلبات)</option>
+              <option value="cashier">cashier — كاشير (إدارة الطلبات فقط)</option>
+              <option value="viewer">viewer — مشاهدة فقط</option>
+              <option value="platform_owner">platform_owner — مالك المنصة (كل المتاجر)</option>
+            </select>
+          </div>
+          <div style="display:flex; align-items:end;">
+            <button type="button" class="btn btn-success" id="memberAddBtn" style="width:100%;">+ ربط الحساب بالمتجر</button>
+          </div>
+        </div>
+        <div id="masterMembersHost"></div>
+      </div>
+
+      <!-- Platform Developer Info, Inventory Generator & Full Backup (Moved from store admin.html) -->
+      <div class="card" id="masterDevCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h3 class="card-title" style="margin:0;">👨‍💻 بيانات المطور وأدوات المنصة (About BederPOS)</h3>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-primary" id="genProjectInventoryBtn">📄 توليد project-inventory.md</button>
+            <button type="button" class="btn btn-sm btn-warn" id="masterDownloadFullBackupBtn">📥 نسخة المنصة الكاملة (JSON)</button>
+            <button type="button" class="btn btn-sm btn-success" id="masterBroadcastDevInfoBtn">💾 حفظ وتعميم بيانات المطور على كل العملاء</button>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div><label class="field-label" for="masterDevSystemName">اسم النظام:</label><input type="text" id="masterDevSystemName" class="input" placeholder="BederPOS 2027"></div>
+          <div><label class="field-label" for="masterDevVersion">الإصدار (Version):</label><input type="text" id="masterDevVersion" class="input" dir="ltr" placeholder="v2027.3"></div>
+          <div style="grid-column:1 / -1;"><label class="field-label" for="masterDevFooterText">نص زر «عن النظام والمطور» أسفل المنيو:</label><input type="text" id="masterDevFooterText" class="input" placeholder="© 2027 BederPOS جميع الحقوق محفوظة."></div>
+          <div><label class="field-label" for="masterDevFacebookUrl">رابط فيسبوك المطور:</label><input type="url" id="masterDevFacebookUrl" class="input" dir="ltr" placeholder="https://www.facebook.com/..."></div>
+          <div><label class="field-label" for="masterDevWebsiteUrl">الموقع الإلكتروني:</label><input type="url" id="masterDevWebsiteUrl" class="input" dir="ltr" placeholder="https://..."></div>
+        </div>
+        <div style="margin-top:8px;">
+          <label class="field-label" for="masterDevAddress">العناوين (سطر لكل عنوان):</label>
+          <textarea id="masterDevAddress" class="input" rows="2"></textarea>
+        </div>
+        <div style="margin-top:8px;">
+          <label class="field-label" for="masterDevContactsText">أرقام التواصل (الاسم | الرقم):</label>
+          <textarea id="masterDevContactsText" class="input" rows="3"></textarea>
+        </div>
+      </div>
+
+      <!-- Platform Audit Log Summary -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h3 class="card-title" style="margin:0;">🕵️ سجل التدقيق عبر جميع العملاء (Audit Log)</h3>
+          <button type="button" class="btn btn-sm" id="masterRefreshAuditBtn">🔄 تحديث السجل</button>
+        </div>
+        <div id="masterAuditHost" style="max-height:280px; overflow-y:auto; font-size:0.8rem;"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Permanent Static Store QR Modal -->
+  <div class="backdrop" id="masterStoreQrBackdrop">
+    <div class="modal" style="max-width:480px; width:95vw;">
+      <div class="modal-head">
+        <h3 id="masterQrModalTitle">📲 QR المنيو الدائم</h3>
+        <button type="button" class="btn btn-sm" id="masterQrCloseBtn">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div id="masterQrLocalWarn" style="display:none; text-align:start; padding:8px 10px; margin-bottom:10px; border:1px solid var(--warning); border-radius:8px; background:rgba(245,158,11,0.12); font-size:0.78rem; color:var(--text-primary);"></div>
+        <div style="display:inline-block; padding:12px; background:#fff; border:2px dashed var(--border-strong); border-radius:14px; margin-bottom:10px;">
+          <img id="masterQrPreviewImg" src="" alt="Static QR Code" style="width:240px; height:240px; display:block; object-fit:contain;">
+        </div>
+        <div id="masterQrDirectUrl" dir="ltr" style="font-family:monospace; font-size:0.78rem; background:var(--bg-input); border:1px solid var(--border); padding:7px 10px; border-radius:8px; word-break:break-all; margin-bottom:10px;"></div>
+        <p style="font-size:0.76rem; color:var(--text-muted); margin:0 0 12px;">هذا <strong>Static QR مباشر ودائم</strong> يشير إلى رابط الدومين مباشرة بدون أي موقع وسيط أو اشتراك — لن يتوقف أبداً طالما الدومين والموقع يعملان.</p>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center;">
+          <button type="button" class="btn btn-sm" id="masterQrCopyUrlBtn">📋 نسخ الرابط</button>
+          <button type="button" class="btn btn-sm btn-primary" id="masterQrDownloadSvgBtn">⬇️ SVG للمطبعة</button>
+          <button type="button" class="btn btn-sm btn-success" id="masterQrDownloadPngBtn">⬇️ PNG عالي الدقة</button>
+          <button type="button" class="btn btn-sm btn-warn" id="masterQrPrintPosterBtn">🖨️ طباعة بوستر</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="masterToastStack"></div>
+
+  <script type="module" src="./src/ui/master/bootstrap.js"></script>
+</body>
+</html>
