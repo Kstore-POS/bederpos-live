@@ -1,1 +1,51 @@
+name: Supabase Production Keep-Alive
 
+on:
+  schedule:
+    # Runs every 3 days at 06:00 UTC to prevent Supabase Free Tier 7-day auto-pause
+    - cron: "0 6 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read-only ping to Supabase REST API
+        env:
+          SECRET_URL: ${{ secrets.SUPABASE_URL }}
+          SECRET_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request
+
+          url = (os.environ.get("SECRET_URL") or "").strip().rstrip("/")
+          key = (os.environ.get("SECRET_ANON_KEY") or "").strip()
+
+          if (not url or not key) and os.path.exists("cloud-config.json"):
+              with open("cloud-config.json", "r", encoding="utf-8") as f:
+                  cfg = json.load(f)
+              url = url or str(cfg.get("supabaseUrl") or "").strip().rstrip("/")
+              key = key or str(cfg.get("supabaseAnonKey") or "").strip()
+
+          if not url or not key:
+              print("No Supabase URL/Anon key configured (skipping keep-alive ping).")
+              sys.exit(0)
+
+          endpoint = f"{url}/rest/v1/places?select=id&limit=1"
+          headers = {
+              "apikey": key,
+              "Accept": "application/json"
+          }
+          # Only attach Authorization: Bearer for classic 3-segment JWT anon keys.
+          # New sb_publishable_... keys work via `apikey` alone and fail with 401 if sent as Bearer JWT.
+          if len(key.split(".")) == 3:
+              headers["Authorization"] = f"Bearer {key}"
+          req = urllib.request.Request(endpoint, headers=headers)
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              body = resp.read().decode("utf-8", errors="ignore")
+              print(f"Supabase Keep-Alive OK — HTTP {resp.status} — {body[:120]}")
+          PY
